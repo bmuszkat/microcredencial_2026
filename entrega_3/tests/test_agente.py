@@ -6,6 +6,7 @@ import pytest
 
 import agente
 import herramientas
+from rag import NO_VERIFICADO, RESPONDIDA, SIN_INFORMACION, SIN_INFORMACION_OFICIAL, ResultadoRag
 
 DATOS = herramientas.cargar_datos()
 JUAN = "30123456"     # T-001: jueves 26/11 15:00 con la Dra. López
@@ -99,3 +100,56 @@ def test_consultar_agenda_es_un_sensor_y_usa_el_dni_del_contexto():
     assert tipo == agente.SENSOR
     texto = herramienta.invoke({"turno_mencionado": "el jueves a las 15", "profesional": "Dra. López"})
     assert "Turno identificado" in texto
+
+
+# ── buscar_informacion_clinica y reprogramar_turno ─────────────────────────────
+
+
+def rag_falso(resultado):
+    preguntas = []
+
+    def responder(pregunta):
+        preguntas.append(pregunta)
+        return resultado
+    return responder, preguntas
+
+
+def buscar(resultado):
+    responder, preguntas = rag_falso(resultado)
+    herramienta, tipo = agente.crear_herramientas(ctx(), rag=responder)["buscar_informacion_clinica"]
+    return herramienta.invoke({"consulta": "¿qué llevo al turno?"}), preguntas, tipo
+
+
+def test_rag_respondido_devuelve_el_texto_con_su_cita():
+    texto, preguntas, tipo = buscar(ResultadoRag(RESPONDIDA, "Llevá el DNI y la orden (DOC-TURNO).", ["DOC-TURNO"]))
+    assert texto == "Llevá el DNI y la orden (DOC-TURNO)."
+    assert preguntas == ["¿qué llevo al turno?"] and tipo == agente.SENSOR
+
+
+def test_rag_sin_informacion_devuelve_el_fallback():
+    texto, _, _ = buscar(ResultadoRag(SIN_INFORMACION_OFICIAL, SIN_INFORMACION))
+    assert texto == SIN_INFORMACION
+
+
+def test_rag_no_verificado_no_pasa_el_texto_descartado():
+    texto, _, _ = buscar(ResultadoRag(NO_VERIFICADO, None, texto_generado="Cuesta $5.000 (CAR-X)."))
+    assert texto == agente.NO_VERIFICADO_RAG and "$5.000" not in texto
+
+
+def test_tipos_declarados():
+    tipos = {n: t for n, (_, t) in agente.crear_herramientas(ctx()).items()}
+    assert tipos == {"buscar_informacion_clinica": agente.SENSOR, "consultar_agenda": agente.SENSOR,
+                     "reprogramar_turno": agente.ACTUADOR}
+
+
+@pytest.mark.parametrize("nombre", ["buscar_informacion_clinica", "consultar_agenda", "reprogramar_turno"])
+def test_docstrings_con_caso_de_uso(nombre):
+    herramienta, _ = agente.crear_herramientas(ctx())[nombre]
+    descripcion = herramienta.description
+    assert len(descripcion) > 200 and "Usala" in descripcion
+
+
+def test_el_actuador_lanza_un_error_si_se_ejecuta():
+    herramienta, _ = agente.crear_herramientas(ctx(JUAN))["reprogramar_turno"]
+    with pytest.raises(agente.ActuadorEjecutado):
+        herramienta.invoke({"turno_mencionado": "el jueves", "nueva_fecha_hora": "viernes 27/11 09:00"})

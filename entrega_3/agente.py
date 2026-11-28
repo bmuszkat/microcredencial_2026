@@ -142,14 +142,61 @@ def consultar_agenda_impl(ctx: Contexto, fecha_deseada: Optional[str] = None, pr
     return " ".join(partes)
 
 
+# ── buscar_informacion_clinica: el RAG de la Parte B ──────────────────────────
+
+NO_VERIFICADO_RAG = ("No se pudo verificar la respuesta con los documentos oficiales. No respondas con datos "
+                     "propios: decile al paciente que una persona del equipo le va a responder esa consulta.")
+
+
+def respuesta_del_rag(resultado) -> str:
+    """Traduce un ResultadoRag a lo que lee el modelo. Solo pasa texto que superó el guardrail del RAG."""
+    from rag import RESPONDIDA, SIN_INFORMACION, SIN_INFORMACION_OFICIAL
+    if resultado.estado == RESPONDIDA and resultado.texto:
+        return resultado.texto
+    if resultado.estado == SIN_INFORMACION_OFICIAL:
+        return SIN_INFORMACION
+    return NO_VERIFICADO_RAG
+
+
 # ── Las herramientas del agente ───────────────────────────────────────────────
+
+class ActuadorEjecutado(RuntimeError):
+    """El actuador nunca se ejecuta: si se llega a llamar, es un error de diseño del grafo."""
+
 
 def crear_herramientas(ctx: Contexto, rag: Optional[Callable] = None) -> dict:
     """
     Arma las herramientas de UNA consulta. El DNI y los datos quedan en `ctx`, dentro del cierre:
     ninguna herramienta tiene un parámetro `dni`, así que el modelo no puede verlo ni inventarlo.
-    Devuelve {nombre: (herramienta, tipo)}.
+    `rag` es una función pregunta → ResultadoRag; si no se pasa, se crea el RAG de la Parte B la
+    primera vez que el modelo lo usa. Devuelve {nombre: (herramienta, tipo)}.
     """
+    rag_cargado: list = [rag]
+
+    def _rag() -> Callable:
+        if rag_cargado[0] is None:
+            from rag import crear_respondedor
+            rag_cargado[0] = crear_respondedor()
+        return rag_cargado[0]
+
+    @tool
+    def buscar_informacion_clinica(consulta: str) -> str:
+        """Busca en los documentos oficiales de la clínica (solo lectura) y devuelve una respuesta que cita el documento.
+        Usala para preguntas generales: cargos por cancelar o reprogramar, coberturas de obras sociales, preparación
+        para estudios, plazos y retiro de resultados, sedes y horarios, y qué llevar al turno. Pasá la pregunta del
+        paciente como consulta. Si no hay información oficial, devuelve "No tengo información oficial sobre esa
+        consulta.": en ese caso no inventes una respuesta. No sirve para saber qué turnos hay libres ni para datos de
+        un turno del paciente (para eso está consultar_agenda)."""
+        return respuesta_del_rag(_rag()(consulta))
+
+    @tool
+    def reprogramar_turno(turno_mencionado: str, nueva_fecha_hora: str) -> str:
+        """Pide reprogramar un turno existente del paciente a una nueva fecha y hora. Es una acción que MODIFICA la
+        agenda. Usala solo cuando el paciente pide explícitamente cambiar su turno y ya consultaste la agenda con
+        consultar_agenda. Pasá el turno tal como lo mencionó el paciente y la nueva fecha y hora elegida entre los
+        turnos libres que devolvió consultar_agenda. El sistema no la ejecuta automáticamente: queda para que la
+        revise una persona del equipo."""
+        raise ActuadorEjecutado("reprogramar_turno no se ejecuta: el control de riesgo tenía que interceptarlo")
 
     @tool
     def consultar_agenda(fecha_deseada: Optional[str] = None, profesional: Optional[str] = None,
@@ -163,4 +210,8 @@ def crear_herramientas(ctx: Contexto, rag: Optional[Callable] = None) -> dict:
         no lo pidas como argumento."""
         return consultar_agenda_impl(ctx, fecha_deseada, profesional, turno_mencionado)
 
-    return {"consultar_agenda": (consultar_agenda, SENSOR)}
+    return {
+        "buscar_informacion_clinica": (buscar_informacion_clinica, SENSOR),
+        "consultar_agenda": (consultar_agenda, SENSOR),
+        "reprogramar_turno": (reprogramar_turno, ACTUADOR),
+    }
