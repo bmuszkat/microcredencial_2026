@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visión Sur · Entrega 3</title>
+<!--
+  Página generada por entrega_3/demo/generar.py a partir de plantilla.html y de las evidencias reales.
+  No editar index.html a mano: editar la plantilla y volver a generar.
+-->
+<style>
+:root {
+  --fondo: #f6f7f9; --superficie: #ffffff; --superficie-2: #f0f2f5; --borde: #dde1e7;
+  --texto: #1c2330; --texto-2: #566173; --texto-3: #8a94a6;
+  --llm: #2f64d6; --llm-suave: #e8effd;
+  --regla: #c27c00; --regla-suave: #fff3e0;
+  --sensor: #2e7d32; --sensor-suave: #e6f4e7;
+  --stop: #c0392b; --stop-suave: #fdecea;
+  --pend: #9a6b00; --pend-suave: #fff6d6;
+  --deriv: #6d4bb8; --deriv-suave: #f0ebfb;
+  --sombra: 0 1px 2px rgba(20,30,50,.06), 0 4px 16px rgba(20,30,50,.06);
+  --radio: 14px;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fondo: #0f141b; --superficie: #171e28; --superficie-2: #1e2733; --borde: #2b3644;
+    --texto: #e6ebf2; --texto-2: #a5b0c0; --texto-3: #6f7b8d;
+    --llm: #7aa2ff; --llm-suave: #1b2a47;
+    --regla: #f0a93a; --regla-suave: #3a2c12;
+    --sensor: #6cc070; --sensor-suave: #173320;
+    --stop: #ff7b6e; --stop-suave: #3d1c1a;
+    --pend: #e8c25a; --pend-suave: #352c12;
+    --deriv: #b39cf0; --deriv-suave: #2a2142;
+    --sombra: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fondo: #0f141b; --superficie: #171e28; --superficie-2: #1e2733; --borde: #2b3644;
+  --texto: #e6ebf2; --texto-2: #a5b0c0; --texto-3: #6f7b8d;
+  --llm: #7aa2ff; --llm-suave: #1b2a47;
+  --regla: #f0a93a; --regla-suave: #3a2c12;
+  --sensor: #6cc070; --sensor-suave: #173320;
+  --stop: #ff7b6e; --stop-suave: #3d1c1a;
+  --pend: #e8c25a; --pend-suave: #352c12;
+  --deriv: #b39cf0; --deriv-suave: #2a2142;
+  --sombra: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--fondo); color: var(--texto);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--llm); }
+code, .mono { font-family: var(--mono); font-size: .86em; }
+.envoltura { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
+
+/* ── Encabezado ── */
+header.barra {
+  position: sticky; top: 0; z-index: 10; backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--fondo) 82%, transparent); border-bottom: 1px solid var(--borde);
+}
+.barra .envoltura { display: flex; align-items: center; gap: 16px; height: 56px; }
+.marca { display: flex; align-items: center; gap: 10px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+.marca .ojo {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--llm), var(--sensor)); color: #fff; font-size: 15px;
+}
+nav.secciones { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+nav.secciones a {
+  color: var(--texto-2); text-decoration: none; padding: 6px 10px; border-radius: 8px; font-size: 14px; white-space: nowrap;
+}
+nav.secciones a:hover { background: var(--superficie-2); color: var(--texto); }
+button { font: inherit; cursor: pointer; }
+.boton {
+  border: 1px solid var(--borde); background: var(--superficie); color: var(--texto);
+  padding: 7px 12px; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px;
+}
+.boton:hover { border-color: var(--texto-3); }
+.boton.primario { background: var(--llm); border-color: var(--llm); color: #fff; }
+.boton.primario:hover { filter: brightness(1.08); }
+.boton:disabled { opacity: .5; cursor: default; }
+.boton:focus-visible, nav a:focus-visible, .chip-caso:focus-visible { outline: 2px solid var(--llm); outline-offset: 2px; }
+
+/* ── Portada ── */
+.portada { padding-top: 48px; padding-bottom: 24px; }
+.portada .etiqueta { color: var(--texto-2); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+.portada h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.12; margin: 8px 0 12px; letter-spacing: -.02em; }
+.portada h1 .resalte {
+  background: linear-gradient(90deg, var(--llm), var(--sensor)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.portada p.bajada { color: var(--texto-2); max-width: 760px; font-size: 17px; margin: 0; }
+.principio {
+  margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+  padding: 14px 18px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra);
+}
+.principio strong { font-size: 16px; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 8px; }
+.punto { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--texto-2); }
+.punto::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+
+/* ── Secciones ── */
+section.bloque { padding: 36px 0 12px; scroll-margin-top: 64px; }
+section.bloque > .envoltura > h2 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.01em; }
+.sub { color: var(--texto-2); margin: 0 0 20px; max-width: 820px; }
+.tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra); }
+.fuente { color: var(--texto-3); font-size: 12.5px; margin-top: 10px; }
+
+/* ── Hilo conductor ── */
+.hilo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; position: relative; }
+.paso-hilo { padding: 16px; position: relative; display: flex; flex-direction: column; gap: 6px; }
+.paso-hilo .num { font-size: 12px; color: var(--texto-3); text-transform: uppercase; letter-spacing: .05em; }
+.paso-hilo h3 { margin: 0; font-size: 17px; }
+.paso-hilo .cifra { font-size: 34px; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
+.paso-hilo .cifra small { font-size: 15px; font-weight: 500; color: var(--texto-2); margin-left: 4px; }
+.paso-hilo .que { color: var(--texto-2); font-size: 13.5px; flex: 1; }
+.paso-hilo .meta { color: var(--texto-3); font-size: 12px; }
+.paso-hilo:not(:last-child)::after {
+  content: "→"; position: absolute; right: -13px; top: 50%; transform: translateY(-50%);
+  color: var(--texto-3); font-size: 18px; z-index: 1;
+}
+.barra-prog { height: 6px; border-radius: 6px; background: var(--superficie-2); overflow: hidden; }
+.barra-prog > i { display: block; height: 100%; background: var(--c, var(--sensor)); border-radius: 6px; }
+
+/* ── Chips ── */
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.e-COMPLETADO { background: var(--sensor-suave); color: var(--sensor); }
+.e-PENDIENTE, .e-PENDIENTE_CONFIRMACION { background: var(--pend-suave); color: var(--pend); }
+.e-REVISION_HUMANA { background: var(--stop-suave); color: var(--stop); }
+.e-DERIVADO { background: var(--deriv-suave); color: var(--deriv); }
+.chip.gris { background: var(--superficie-2); color: var(--texto-2); font-weight: 500; }
+
+/* ── Agente ── */
+.casos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip-caso {
+  border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); border-radius: 12px;
+  padding: 8px 12px; text-align: left; display: flex; flex-direction: column; gap: 3px; max-width: 250px;
+}
+.chip-caso .t { font-size: 13px; color: var(--texto-2); line-height: 1.3; }
+.chip-caso b { font-size: 14px; }
+.chip-caso[aria-pressed="true"] { border-color: var(--llm); box-shadow: 0 0 0 3px var(--llm-suave); }
+.chip-caso.vivo b::before { content: "● "; color: var(--stop); }
+.agente { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); min-width: 0; gap: 16px; align-items: start; }
+.reproductor { padding: 16px; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.controles .contador { margin-left: auto; color: var(--texto-3); font-size: 13px; }
+.pasos { display: flex; flex-direction: column; gap: 10px; min-height: 160px; }
+.paso {
+  border: 1px solid var(--borde); border-left: 4px solid var(--c, var(--borde)); border-radius: 10px;
+  padding: 10px 12px; background: var(--superficie); animation: entra .35s ease both;
+}
+.paso .cab { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; color: var(--c, var(--texto)); margin-bottom: 4px; }
+.paso .cuerpo { white-space: pre-wrap; overflow-wrap: anywhere; }
+.paso .args { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-family: var(--mono); font-size: 12.5px; margin-top: 4px; }
+.paso .args span:nth-child(odd) { color: var(--texto-3); }
+.paso.t-mensaje { --c: var(--texto-2); }
+.paso.t-anon { --c: var(--regla); background: var(--regla-suave); }
+.paso.t-pide, .paso.t-responde { --c: var(--llm); }
+.paso.t-resultado { --c: var(--sensor); }
+.paso.t-detalle, .paso.t-descartada { --c: var(--stop); }
+.paso.t-interceptada {
+  --c: var(--stop); background: var(--stop-suave); border-color: var(--stop);
+  box-shadow: 0 0 0 0 var(--stop); animation: entra .35s ease both, latido 1.4s ease-out .35s 2;
+}
+.paso.t-interceptada .cab { font-size: 15px; }
+.tachado { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--texto-2); }
+.paso.t-final { --c: var(--texto); background: var(--superficie-2); }
+.dni-original { background: var(--stop-suave); color: var(--stop); border-radius: 4px; padding: 0 3px; text-decoration: line-through; }
+.dni-oculto { background: var(--regla-suave); color: var(--regla); border-radius: 4px; padding: 0 3px; font-weight: 700; }
+@keyframes entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes latido { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--stop) 55%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+.vacio { color: var(--texto-3); font-size: 14px; padding: 18px; text-align: center; border: 1px dashed var(--borde); border-radius: 10px; }
+
+.grafo { padding: 12px; position: sticky; top: 70px; }
+.grafo h3 { margin: 4px 6px 6px; font-size: 15px; }
+.grafo p.nota { margin: 0 6px 8px; color: var(--texto-2); font-size: 13px; }
+svg.diagrama { width: 100%; height: auto; display: block; }
+.diagrama .nodo rect, .diagrama .nodo polygon {
+  fill: var(--superficie); stroke: var(--borde); stroke-width: 1.5; transition: fill .25s, stroke .25s, stroke-width .25s;
+}
+.diagrama .nodo text { fill: var(--texto); font-size: 11.5px; text-anchor: middle; dominant-baseline: middle; font-family: inherit; }
+.diagrama .nodo text.chico { font-size: 10px; fill: var(--texto-2); font-family: var(--mono); }
+.diagrama .flecha { stroke: var(--texto-3); stroke-width: 1.3; fill: none; }
+.diagrama .rotulo { fill: var(--texto-3); font-size: 9.5px; text-anchor: middle; }
+.diagrama .marca-punta { fill: var(--texto-3); }
+.diagrama .n-llm rect { stroke: var(--llm); }
+.diagrama .n-regla rect, .diagrama .n-regla polygon { stroke: var(--regla); }
+.diagrama .n-sensor rect { stroke: var(--sensor); }
+.diagrama .n-stop rect { stroke: var(--stop); }
+.diagrama .nodo.visitado rect, .diagrama .nodo.visitado polygon { fill: var(--superficie-2); }
+.diagrama .nodo.activo rect, .diagrama .nodo.activo polygon { stroke-width: 3.5; }
+.diagrama .n-llm.activo rect { fill: var(--llm-suave); }
+.diagrama .n-regla.activo rect, .diagrama .n-regla.activo polygon { fill: var(--regla-suave); }
+.diagrama .n-sensor.activo rect { fill: var(--sensor-suave); }
+.diagrama .n-stop.activo rect { fill: var(--stop-suave); }
+.diagrama .n-ok.activo rect { fill: var(--sensor-suave); stroke: var(--sensor); }
+.diagrama .n-pend.activo rect { fill: var(--pend-suave); stroke: var(--pend); }
+
+/* ── RAG ── */
+.pestanas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pestana { border: 1px solid var(--borde); background: var(--superficie); color: var(--texto-2); padding: 6px 12px; border-radius: 999px; font-size: 14px; }
+.pestana[aria-selected="true"] { background: var(--texto); color: var(--fondo); border-color: var(--texto); }
+.comparacion { padding: 18px; }
+.comparacion h3 { margin: 0 0 14px; font-size: 19px; }
+.columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.col { border-radius: 12px; padding: 14px; border: 1px solid var(--borde); }
+.col h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+.col.sin { background: var(--stop-suave); border-color: color-mix(in srgb, var(--stop) 30%, transparent); }
+.col.sin h4 { color: var(--stop); }
+.col.con { background: var(--sensor-suave); border-color: color-mix(in srgb, var(--sensor) 30%, transparent); }
+.col.con h4 { color: var(--sensor); }
+.col .resp { white-space: pre-wrap; }
+.gemini { margin-top: 10px; padding-top: 10px; border-top: 1px dashed color-mix(in srgb, var(--stop) 35%, transparent); font-size: 13.5px; }
+.gemini .quien { font-size: 12px; color: var(--texto-2); }
+.recuperados { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.doc { display: grid; grid-template-columns: 150px 1fr 44px; gap: 8px; align-items: center; font-size: 12.5px; }
+.doc .id { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc .pista { position: relative; height: 8px; background: color-mix(in srgb, var(--texto-3) 22%, transparent); border-radius: 6px; }
+.doc .pista i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--texto-3); }
+.doc.supera .pista i { background: var(--sensor); }
+.doc .pista .umbral { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--stop); }
+.doc .val { text-align: right; font-family: var(--mono); }
+.nota-umbral { font-size: 12px; color: var(--texto-2); }
+.citas { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+/* ── Workflow ── */
+.wf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+.lista-wf { padding: 6px; }
+.fila-wf {
+  width: 100%; display: grid; grid-template-columns: 42px 1fr auto; gap: 10px; align-items: center; text-align: left;
+  border: 0; background: none; color: var(--texto); padding: 9px 10px; border-radius: 10px;
+}
+.fila-wf:hover { background: var(--superficie-2); }
+.fila-wf[aria-pressed="true"] { background: var(--llm-suave); }
+.fila-wf .id { font-family: var(--mono); color: var(--texto-2); font-size: 13px; }
+.fila-wf .t { font-size: 14px; line-height: 1.3; }
+.traza-wf { padding: 16px; }
+.traza-wf h3 { margin: 0 0 6px; font-size: 17px; }
+.traza-wf .msj { color: var(--texto-2); margin: 0 0 12px; font-size: 14px; }
+.pasos-wf { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.paso-wf { display: grid; grid-template-columns: 26px 24px 1fr; gap: 8px; align-items: start; padding: 6px 8px; border-radius: 8px; font-size: 13.5px; }
+.paso-wf .n { font-family: var(--mono); color: var(--texto-3); text-align: right; }
+.paso-wf .ic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; background: var(--c-suave); }
+.paso-wf.regla { --c: var(--regla); --c-suave: var(--regla-suave); }
+.paso-wf.llm { --c: var(--llm); --c-suave: var(--llm-suave); }
+.paso-wf.sensor { --c: var(--sensor); --c-suave: var(--sensor-suave); }
+.paso-wf .nom { font-weight: 600; }
+.paso-wf .res { color: var(--texto-2); overflow-wrap: anywhere; }
+.paso-wf.falla { background: var(--stop-suave); }
+.paso-wf.falla .nom { color: var(--stop); }
+.se-detuvo { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: #fff; background: var(--stop); padding: 1px 7px; border-radius: 999px; }
+.intenciones { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; }
+.respuesta-final { margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--superficie-2); }
+.respuesta-final .quien { font-size: 12px; color: var(--texto-3); margin-bottom: 4px; }
+
+/* ── En vivo ── */
+.vivo-caja { padding: 18px; display: grid; gap: 12px; }
+.vivo-caja textarea {
+  width: 100%; min-height: 84px; resize: vertical; padding: 12px; border-radius: 10px; border: 1px solid var(--borde);
+  background: var(--fondo); color: var(--texto); font: inherit;
+}
+.ejemplos { display: flex; flex-wrap: wrap; gap: 6px; }
+.ejemplos button { border: 1px dashed var(--borde); background: none; color: var(--texto-2); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+.ejemplos button:hover { border-style: solid; color: var(--texto); }
+.estado-vivo { font-size: 14px; color: var(--texto-2); display: flex; align-items: center; gap: 8px; }
+.girando { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--borde); border-top-color: var(--llm); animation: gira .8s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.aviso { padding: 14px 16px; border-radius: 12px; background: var(--superficie-2); color: var(--texto-2); font-size: 14px; }
+.aviso code { background: var(--superficie); padding: 1px 6px; border-radius: 6px; }
+
+footer { padding: 36px 0 48px; color: var(--texto-3); font-size: 13px; }
+footer ul { margin: 6px 0 0; padding-left: 18px; }
+
+@media (max-width: 900px) {
+  .hilo { grid-template-columns: repeat(2, 1fr); }
+  .paso-hilo:nth-child(2)::after { display: none; }
+  .agente, .wf { grid-template-columns: 1fr; }
+  .grafo { position: static; }
+}
+@media (max-width: 560px) {
+  .hilo { grid-template-columns: 1fr; }
+  .paso-hilo::after { display: none; }
+  .columnas { grid-template-columns: 1fr; }
+  .doc { grid-template-columns: 112px 1fr 40px; }
+  .marca span.largo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<header class="barra">
+  <div class="envoltura">
+    <div class="marca"><span class="ojo" aria-hidden="true">◉</span><span>Visión Sur <span class="largo">· Entrega 3</span></span></div>
+    <nav class="secciones" aria-label="Secciones">
+      <a href="#hilo">Recorrido</a><a href="#agente">Agente</a><a href="#rag">RAG</a><a href="#workflow">Workflow</a><a href="#vivo">En vivo</a>
+    </nav>
+    <button class="boton" id="tema" type="button" title="Cambiar tema">◐ <span id="tema-txt">Auto</span></button>
+  </div>
+</header>
+
+<main>
+  <div class="envoltura portada">
+    <div class="etiqueta">Microcredencial #2 · Diseño de Aplicaciones Inteligentes · Grupo 1</div>
+    <h1>Un asistente que <span class="resalte">sabe cuándo frenar</span></h1>
+    <p class="bajada">El asistente de la Clínica Oftalmológica Visión Sur, en tres capas: un workflow con puntos de control, un RAG que responde solo con documentos oficiales y un agente que elige sus herramientas pero no puede modificar la agenda solo. Todo lo que ves acá sale de las corridas reales contra el modelo.</p>
+    <div class="principio">
+      <strong>«La IA interpreta, la base de datos es la autoridad»</strong>
+      <div class="leyenda">
+        <span class="punto" style="--c: var(--llm)">LLM</span>
+        <span class="punto" style="--c: var(--regla)">control en código</span>
+        <span class="punto" style="--c: var(--sensor)">sensor (solo lectura)</span>
+        <span class="punto" style="--c: var(--stop)">se detiene</span>
+      </div>
+    </div>
+  </div>
+
+  <section class="bloque" id="hilo">
+    <div class="envoltura">
+      <h2>El recorrido</h2>
+      <p class="sub">Cada entrega suma una capa sobre la anterior. Los resultados son los de las corridas reales, con lo esperado fijado antes de correr.</p>
+      <div class="hilo" id="hilo-tarjetas"></div>
+    </div>
+  </section>
+
+  <section class="bloque" id="agente">
+    <div class="envoltura">
+      <h2>El agente, paso a paso</h2>
+      <p class="sub">El modelo elige qué herramienta usar. El código pone los límites: el DNI no le llega al modelo, el cargo lo calcula una regla y el actuador <code>reprogramar_turno</code> se intercepta antes de ejecutarse. Elegí un caso del lote y reproducí su traza real.</p>
+      <div class="casos" id="casos" role="group" aria-label="Casos del lote del agente"></div>
+      <div class="agente">
+        <div class="tarjeta reproductor">
+          <div class="controles">
+            <button class="boton primario" id="play" type="button">▶ Reproducir</button>
+            <button class="boton" id="siguiente" type="button">Siguiente paso</button>
+            <button class="boton" id="reiniciar" type="button">↺ Reiniciar</button>
+            <span class="contador" id="contador"></span>
+          </div>
+          <div class="pasos" id="pasos" aria-live="polite"></div>
+        </div>
+        <div class="tarjeta grafo">
+          <h3>El grafo (diagrama C.3)</h3>
+          <p class="nota">Se resalta el nodo de cada paso.</p>
+          <svg class="diagrama" viewBox="-12 0 380 560" role="img" aria-label="Grafo del agente: anonimizar, modelo, control de riesgo, herramientas, interceptar y verificar">
+            <defs>
+              <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path class="marca-punta" d="M0,0 L10,5 L0,10 z"/>
+              </marker>
+            </defs>
+            <path class="flecha" d="M180,52 L180,82" marker-end="url(#punta)"/>
+            <path class="flecha" d="M180,124 L180,150" marker-end="url(#punta)"/>
+            <path class="flecha" d="M140,196 L85,246" marker-end="url(#punta)"/>
+            <text class="rotulo" x="94" y="214">sensores</text>
+            <path class="flecha" d="M220,196 L280,246" marker-end="url(#punta)"/>
+            <text class="rotulo" x="276" y="214">actuador</text>
+            <path class="flecha" d="M180,214 L180,404" marker-end="url(#punta)"/>
+            <text class="rotulo" x="186" y="330" style="text-anchor:start">responde</text>
+            <path class="flecha" d="M85,290 L85,312"/>
+            <path class="flecha" d="M85,342 L85,362"/>
+            <path class="flecha" d="M20,268 C2,200 40,110 112,103" marker-end="url(#punta)"/>
+            <text class="rotulo" x="40" y="205" style="text-anchor:start">vuelve</text>
+            <path class="flecha" d="M280,290 L280,486" marker-end="url(#punta)"/>
+            <path class="flecha" d="M150,446 L80,486" marker-end="url(#punta)"/>
+            <path class="flecha" d="M180,446 L180,486" marker-end="url(#punta)"/>
+            <path class="flecha" d="M210,446 L262,486" marker-end="url(#punta)"/>
+
+            <g class="nodo n-regla" data-nodo="anon"><rect x="100" y="12" width="160" height="40" rx="10"/><text x="180" y="32">Anonimizar el DNI</text></g>
+            <g class="nodo n-llm" data-nodo="modelo"><rect x="112" y="84" width="136" height="40" rx="10"/><text x="180" y="104">🤖 modelo (LLM)</text></g>
+            <g class="nodo n-regla" data-nodo="control"><polygon points="180,152 262,183 180,214 98,183"/><text x="180" y="183">control_de_riesgo</text></g>
+            <g class="nodo n-sensor" data-nodo="herramientas"><rect x="10" y="248" width="150" height="42" rx="10"/><text x="85" y="263">ToolNode</text><text class="chico" x="85" y="279">solo sensores</text></g>
+            <g class="nodo n-sensor" data-nodo="consultar_agenda"><rect x="8" y="312" width="154" height="30" rx="8"/><text class="chico" x="85" y="327">🔎 consultar_agenda</text></g>
+            <g class="nodo n-sensor" data-nodo="buscar_informacion_clinica"><rect x="-8" y="362" width="186" height="30" rx="8"/><text class="chico" x="85" y="377">🔎 buscar_informacion_clinica</text></g>
+            <g class="nodo n-stop" data-nodo="interceptar"><rect x="210" y="248" width="140" height="42" rx="10"/><text x="280" y="263">✋ interceptar</text><text class="chico" x="280" y="279">no se ejecuta</text></g>
+            <g class="nodo n-regla" data-nodo="verificar"><rect x="110" y="406" width="140" height="40" rx="10"/><text x="180" y="420">verificar</text><text class="chico" x="180" y="436">guardrail</text></g>
+            <g class="nodo n-ok" data-nodo="fin-COMPLETADO"><rect x="20" y="488" width="100" height="34" rx="17"/><text x="70" y="505">COMPLETADO</text></g>
+            <g class="nodo n-pend" data-nodo="fin-PENDIENTE"><rect x="130" y="488" width="100" height="34" rx="17"/><text x="180" y="505">PENDIENTE</text></g>
+            <g class="nodo n-stop" data-nodo="fin-REVISION_HUMANA"><rect x="240" y="488" width="112" height="34" rx="17"/><text x="296" y="505">REVISIÓN HUMANA</text></g>
+            <text class="rotulo" x="180" y="546">límite: 6 llamadas al modelo · error de la API → revisión humana</text>
+          </svg>
+        </div>
+      </div>
+      <div class="fuente" id="fuente-agente"></div>
+    </div>
+  </section>
+
+  <section class="bloque" id="rag">
+    <div class="envoltura">
+      <h2>El RAG: de inventar a citar</h2>
+      <p class="sub">Las mismas preguntas, primero al modelo solo y después con los documentos oficiales recuperados. Si ningún documento supera el umbral de similitud, el modelo ni se llama.</p>
+      <div class="pestanas" id="pestanas-rag" role="tablist" aria-label="Preguntas de la comparación"></div>
+      <div class="tarjeta comparacion" id="comparacion" role="tabpanel"></div>
+      <div class="fuente" id="fuente-rag"></div>
+    </div>
+  </section>
+
+  <section class="bloque" id="workflow">
+    <div class="envoltura">
+      <h2>El workflow y sus puntos de control</h2>
+      <p class="sub">Doce pasos fijos: el LLM extrae y redacta, todo lo demás lo decide el código. Elegí un caso para ver su traza y dónde se detuvo.</p>
+      <div class="wf">
+        <div class="tarjeta lista-wf" id="lista-wf" role="group" aria-label="Casos del lote del workflow"></div>
+        <div class="tarjeta traza-wf" id="traza-wf"></div>
+      </div>
+      <div class="fuente" id="fuente-wf"></div>
+    </div>
+  </section>
+
+  <section class="bloque" id="vivo">
+    <div class="envoltura">
+      <h2>Probalo en vivo</h2>
+      <p class="sub">Con el servidor local, el agente real responde una consulta tuya. La API key se queda en tu compu: la usa el servidor y nunca llega a esta página.</p>
+      <div id="vivo-contenido"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="envoltura">
+    Página generada por <code>entrega_3/demo/generar.py</code> a partir de estos archivos del repositorio:
+    <ul id="fuentes"></ul>
+  </div>
+</footer>
+
+<script type="application/json" id="datos">__DATOS_DE_LA_DEMO__</script>
+<script>
+"use strict";
+const DATOS = JSON.parse(document.getElementById("datos").textContent);
+const MENOS_MOVIMIENTO = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* Crea un elemento. Todo el texto entra con textContent: nada se interpreta como HTML. */
+function el(tag, attrs, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "style") e.setAttribute("style", v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const h of hijos.flat()) {
+    if (h === null || h === undefined || h === false) continue;
+    e.append(h instanceof Node ? h : document.createTextNode(String(h)));
+  }
+  return e;
+}
+const NOMBRE_ESTADO = { COMPLETADO: "Completado", PENDIENTE: "Pendiente", PENDIENTE_CONFIRMACION: "Pendiente de confirmación",
+  REVISION_HUMANA: "Revisión humana", DERIVADO: "Derivado" };
+const chipEstado = (estado) => el("span", { class: "chip e-" + estado }, NOMBRE_ESTADO[estado] || estado);
+
+/* ── Tema ── */
+(function tema() {
+  const modos = ["auto", "light", "dark"], nombres = { auto: "Auto", light: "Claro", dark: "Oscuro" };
+  let actual = "auto";
+  try { actual = localStorage.getItem("tema-demo") || "auto"; } catch (e) {}
+  const aplicar = () => {
+    if (actual === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", actual);
+    document.getElementById("tema-txt").textContent = nombres[actual];
+  };
+  document.getElementById("tema").addEventListener("click", () => {
+    actual = modos[(modos.indexOf(actual) + 1) % modos.length];
+    try { localStorage.setItem("tema-demo", actual); } catch (e) {}
+    aplicar();
+  });
+  aplicar();
+})();
+
+/* ── Recorrido ── */
+(function hilo() {
+  const d = DATOS;
+  const tarjetas = [
+    { num: "Entrega 2", titulo: "Extracción", r: d.entrega_2.resultado, c: "var(--llm)",
+      que: "Mensaje → JSON validado con un contrato. Evaluada sobre 50 mensajes con el prompt " + d.entrega_2.prompt + ".",
+      meta: d.entrega_2.fecha + " · " + d.entrega_2.modelo },
+    { num: "Parte A · Hito 1", titulo: "Workflow", r: d.workflow_hito1.resultado, c: "var(--regla)",
+      que: "Pasos encadenados con validaciones en código y puntos de control. Después, " + d.workflow.resultado.ok + "/" +
+           d.workflow.resultado.total + " con el RAG integrado (" + d.workflow.fecha + ").",
+      meta: d.workflow_hito1.fecha + " · " + d.workflow_hito1.modelo },
+    { num: "Parte B", titulo: "RAG", r: d.comparacion.resultado, c: "var(--sensor)",
+      que: "Respuestas solo con documentos oficiales, con cita. Una pregunta fuera del corpus termina en «no tengo información».",
+      meta: d.comparacion.fecha + " · " + d.comparacion.modelo },
+    { num: "Parte C · Hito 2", titulo: "Agente", r: d.agente.resultado, c: "var(--stop)",
+      que: "Elige sus herramientas con LangGraph y frena antes de modificar la agenda (test C.4).",
+      meta: d.agente.fecha + " · " + d.agente.modelo },
+  ];
+  const cont = document.getElementById("hilo-tarjetas");
+  for (const t of tarjetas) {
+    const pct = Math.round(100 * t.r.ok / t.r.total);
+    cont.append(el("div", { class: "tarjeta paso-hilo" },
+      el("div", { class: "num" }, t.num),
+      el("h3", {}, t.titulo),
+      el("div", { class: "cifra" }, t.r.ok + "/" + t.r.total, el("small", {}, pct + " %")),
+      el("div", { class: "barra-prog", style: "--c:" + t.c }, el("i", { style: "width:" + pct + "%" })),
+      el("div", { class: "que" }, t.que),
+      el("div", { class: "meta" }, t.meta)));
+  }
+})();
+
+/* ── Reproductor del agente ── */
+const reproductor = (function () {
+  const contPasos = document.getElementById("pasos"), contador = document.getElementById("contador");
+  const btnPlay = document.getElementById("play");
+  const nodos = [...document.querySelectorAll(".diagrama .nodo")];
+  let pasos = [], indice = 0, temporizador = null;
+
+  function resaltarDni(original, enviado) {
+    const partes = String(enviado).split("[DNI]");
+    const frag = [];
+    partes.forEach((p, i) => { frag.push(p); if (i < partes.length - 1) frag.push(el("span", { class: "dni-oculto" }, "[DNI]")); });
+    return frag;
+  }
+  /* Marca el DNI del mensaje original (mismo formato que detecta reglas.anonimizar_dni: 7 u 8 dígitos, con o sin puntos). */
+  function tacharDni(texto) {
+    const frag = [];
+    let ultimo = 0;
+    for (const m of String(texto).matchAll(/(?<![\d.])\d{1,2}\.?\d{3}\.?\d{3}(?!\.?\d)/g)) {
+      frag.push(texto.slice(ultimo, m.index), el("span", { class: "dni-original", title: "No llega al modelo" }, m[0]));
+      ultimo = m.index + m[0].length;
+    }
+    frag.push(texto.slice(ultimo));
+    return frag;
+  }
+  function args(obj) {
+    const filas = [];
+    for (const [k, v] of Object.entries(obj || {})) filas.push(el("span", {}, k), el("span", {}, v === null ? "—" : String(v)));
+    return filas.length ? el("div", { class: "args" }, filas) : null;
+  }
+  /* Convierte un caso (grabado o en vivo) en los pasos que se muestran, cada uno con su nodo del grafo. */
+  function armarPasos(caso) {
+    const lista = [{ tipo: "mensaje", nodos: [], cab: "💬 Mensaje del paciente", cuerpoNodos: tacharDni(caso.mensaje) }];
+    lista.push({ tipo: "anon", nodos: ["anon"], cab: "📏 El código anonimiza el DNI · esto es lo que ve el modelo",
+                 cuerpoNodos: resaltarDni(caso.mensaje, caso.enviado),
+                 nota: caso.enviado === caso.mensaje ? "El mensaje no trae DNI." : null });
+    for (const p of caso.pasos) {
+      if (p.tipo === "pide") lista.push({ tipo: "pide", nodos: ["modelo", "control"], cab: "🤖 El modelo elige " + p.herramienta,
+                                          args: p.argumentos });
+      else if (p.tipo === "resultado") lista.push({ tipo: "resultado", nodos: ["herramientas", p.herramienta],
+                                                     cab: "🔎 " + p.herramienta + " responde (código, solo lectura)", cuerpo: p.texto });
+      else if (p.tipo === "interceptada") lista.push({ tipo: "interceptada", nodos: ["control", "interceptar"],
+                                                        cab: "✋ Interceptada: " + p.herramienta + " no se ejecutó",
+                                                        args: p.argumentos,
+                                                        nota: "El control de riesgo la frenó antes de ejecutarla. La propuesta queda guardada para que la revise una persona del equipo." });
+      else if (p.tipo === "responde") lista.push({ tipo: "responde", nodos: ["modelo", "verificar"], cab: "🤖 El modelo responde",
+                                                    cuerpo: p.texto });
+      else lista.push({ tipo: p.tipo, nodos: ["verificar"],
+                        cab: p.tipo === "descartada" ? "✘ Respuesta descartada por el guardrail" : "· Detalle", cuerpo: p.texto });
+    }
+    const fin = caso.estado === "PENDIENTE_CONFIRMACION" ? "PENDIENTE" : caso.estado;
+    lista.push({ tipo: "final", nodos: ["fin-" + fin], estado: caso.estado, motivo: caso.motivo, llamadas: caso.llamadas,
+                 cab: "Resultado", cuerpo: caso.respuesta });
+    return lista;
+  }
+  function tarjeta(p) {
+    const hijos = [el("div", { class: "cab" }, p.cab)];
+    if (p.tipo === "final") {
+      hijos.push(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px" },
+        chipEstado(p.estado), el("span", { class: "chip gris" }, p.motivo),
+        p.llamadas !== null && p.llamadas !== undefined ? el("span", { class: "chip gris" }, p.llamadas + " llamadas al modelo") : null));
+      hijos.push(el("div", { class: "quien", style: "font-size:12px;color:var(--texto-3)" }, "Respuesta al paciente"));
+    }
+    if (p.cuerpoNodos) hijos.push(el("div", { class: "cuerpo" }, p.cuerpoNodos));
+    if (p.cuerpo) hijos.push(el("div", { class: "cuerpo" + (p.tipo === "interceptada" ? " tachado" : "") }, p.cuerpo));
+    if (p.args) hijos.push(args(p.args));
+    if (p.nota) hijos.push(el("div", { style: "font-size:13px;color:var(--texto-2);margin-top:6px" }, p.nota));
+    return el("div", { class: "paso t-" + p.tipo }, hijos);
+  }
+  function grafo() {
+    const visitados = new Set(pasos.slice(0, indice).flatMap((p) => p.nodos));
+    const activos = new Set(indice > 0 ? pasos[indice - 1].nodos : []);
+    for (const n of nodos) {
+      n.classList.toggle("activo", activos.has(n.dataset.nodo));
+      n.classList.toggle("visitado", visitados.has(n.dataset.nodo) && !activos.has(n.dataset.nodo));
+    }
+  }
+  function pintar() {
+    contPasos.replaceChildren(...pasos.slice(0, indice).map(tarjeta));
+    if (!indice) contPasos.append(el("div", { class: "vacio" }, "Tocá «Reproducir» o «Siguiente paso»."));
+    contador.textContent = "paso " + indice + " de " + pasos.length;
+    document.getElementById("siguiente").disabled = indice >= pasos.length;
+    grafo();
+  }
+  function parar() { clearInterval(temporizador); temporizador = null; btnPlay.textContent = "▶ Reproducir"; }
+  function avanzar() {
+    if (indice < pasos.length) { indice++; pintar(); }
+    if (indice >= pasos.length) parar();
+  }
+  function reproducir() {
+    if (temporizador) return parar();
+    if (indice >= pasos.length) { indice = 0; pintar(); }
+    btnPlay.textContent = "⏸ Pausa";
+    avanzar();
+    temporizador = setInterval(avanzar, 1500);
+  }
+  btnPlay.addEventListener("click", reproducir);
+  document.getElementById("siguiente").addEventListener("click", () => { parar(); avanzar(); });
+  document.getElementById("reiniciar").addEventListener("click", () => { parar(); indice = 0; pintar(); });
+
+  return {
+    cargar(caso, auto) {
+      parar(); pasos = armarPasos(caso); indice = 0; pintar();
+      if (auto && !MENOS_MOVIMIENTO) reproducir();
+    },
+  };
+})();
+
+(function casosAgente() {
+  const cont = document.getElementById("casos");
+  const botones = [];
+  const elegir = (i, auto) => {
+    botones.forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+    reproductor.cargar(DATOS.agente.casos[i], auto);
+  };
+  DATOS.agente.casos.forEach((c, i) => {
+    const b = el("button", { class: "chip-caso", type: "button", "aria-pressed": "false", onclick: () => elegir(i, true) },
+      el("div", { style: "display:flex;gap:6px;align-items:center;justify-content:space-between" }, el("b", {}, c.id), chipEstado(c.estado)),
+      el("span", { class: "t" }, c.caso));
+    botones.push(b); cont.append(b);
+  });
+  elegir(0, false);
+  document.getElementById("fuente-agente").textContent =
+    "Fuente: " + DATOS.agente.archivo + " · " + DATOS.agente.modelo + " · " + DATOS.agente.fecha;
+  window.agregarCasoVivo = (caso) => {
+    const b = el("button", { class: "chip-caso vivo", type: "button", "aria-pressed": "false" },
+      el("div", { style: "display:flex;gap:6px;align-items:center;justify-content:space-between" }, el("b", {}, "En vivo"), chipEstado(caso.estado)),
+      el("span", { class: "t" }, caso.mensaje.length > 60 ? caso.mensaje.slice(0, 57) + "…" : caso.mensaje));
+    b.addEventListener("click", () => {
+      botones.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      reproductor.cargar(caso, true);
+    });
+    botones.push(b); cont.append(b); b.click();
+    document.getElementById("agente").scrollIntoView();
+  };
+})();
+
+/* ── RAG ── */
+(function rag() {
+  const umbral = Number((DATOS.comparacion.parametros.match(/umbral ([\d.]+)/) || [])[1] || 0.45);
+  const pestanas = document.getElementById("pestanas-rag"), panel = document.getElementById("comparacion");
+  const botones = [];
+  function mostrar(i) {
+    const p = DATOS.comparacion.preguntas[i];
+    botones.forEach((b, j) => b.setAttribute("aria-selected", String(i === j)));
+    const sin = el("div", { class: "col sin" }, el("h4", {}, "Sin grounding · solo el modelo"), el("div", { class: "resp" }, p.sin_grounding));
+    if (p.entrega_1.length) {
+      sin.append(el("div", { class: "gemini" }, el("div", { class: "quien" }, "En la Entrega 1, otro modelo sin datos respondió:"),
+        p.entrega_1.map((g) => el("div", { style: "margin-top:4px" }, g.texto))));
+    }
+    const docs = el("div", { class: "recuperados" }, p.recuperados.map((r) =>
+      el("div", { class: "doc" + (r.supera ? " supera" : "") },
+        el("span", { class: "id", title: r.id }, r.id),
+        el("span", { class: "pista" }, el("i", { style: "width:" + Math.round(r.similitud * 100) + "%" }),
+          el("span", { class: "umbral", style: "left:" + umbral * 100 + "%" })),
+        el("span", { class: "val" }, r.similitud.toFixed(3)))));
+    const con = el("div", { class: "col con" }, el("h4", {}, "Con RAG · documentos oficiales"), docs,
+      el("div", { class: "nota-umbral" }, "La línea roja es el umbral (" + umbral + "). " +
+        (p.recuperados.some((r) => r.supera) ? "Pasan los documentos en verde." : "Ninguno lo supera: el modelo no se llamó.")),
+      el("div", { class: "resp", style: "margin-top:10px" }, p.con_rag),
+      p.citas.length ? el("div", { class: "citas" }, p.citas.map((c) => el("span", { class: "chip e-COMPLETADO" }, "cita: " + c))) : null);
+    panel.replaceChildren(
+      el("div", { style: "display:flex;justify-content:space-between;gap:10px;align-items:start;flex-wrap:wrap" },
+        el("h3", {}, p.pregunta), el("span", { class: "chip " + (p.cumple ? "e-COMPLETADO" : "e-REVISION_HUMANA") },
+          p.cumple ? "✓ cumple lo esperado" : "✗ no cumple")),
+      el("div", { class: "columnas" }, sin, con));
+  }
+  DATOS.comparacion.preguntas.forEach((p, i) => {
+    const b = el("button", { class: "pestana", role: "tab", type: "button", "aria-selected": "false", onclick: () => mostrar(i) },
+      p.id + (p.estado_rag === "sin_informacion" ? " · fuera del corpus" : ""));
+    botones.push(b); pestanas.append(b);
+  });
+  mostrar(0);
+  document.getElementById("fuente-rag").textContent =
+    "Fuente: " + DATOS.comparacion.archivo + " · " + DATOS.comparacion.modelo + " · " + DATOS.comparacion.parametros;
+})();
+
+/* ── Workflow ── */
+(function workflow() {
+  const lista = document.getElementById("lista-wf"), traza = document.getElementById("traza-wf");
+  const ICONO = { regla: "📏", llm: "🤖", sensor: "🔎" };
+  const botones = [];
+  function mostrar(i) {
+    const c = DATOS.workflow.casos[i];
+    botones.forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+    const ultimo = c.pasos.length - 1;
+    const sedetuvo = c.estado === "REVISION_HUMANA" || c.estado === "PENDIENTE";
+    traza.replaceChildren(
+      el("div", { style: "display:flex;justify-content:space-between;gap:8px;align-items:start;flex-wrap:wrap" },
+        el("h3", {}, c.id + " · " + c.caso), chipEstado(c.estado)),
+      el("p", { class: "msj" }, "«" + c.mensaje + "»"),
+      el("ol", { class: "pasos-wf" }, c.pasos.map((p, j) =>
+        el("li", { class: "paso-wf " + p.tipo + (p.ok ? "" : " falla") },
+          el("span", { class: "n" }, p.numero),
+          el("span", { class: "ic", title: p.tipo }, p.ok ? ICONO[p.tipo] : "✘"),
+          el("div", {}, el("span", { class: "nom" }, p.nombre), sedetuvo && j === ultimo ? el("span", { class: "se-detuvo" }, "se detuvo acá") : null,
+            el("div", { class: "res" }, p.resultado))))),
+      el("div", { class: "intenciones" }, c.intenciones.map((t) =>
+        el("span", { class: "chip e-" + t.estado }, t.intencion + ": " + (NOMBRE_ESTADO[t.estado] || t.estado) + (t.motivo ? " (" + t.motivo + ")" : "")))),
+      el("div", { class: "respuesta-final" }, el("div", { class: "quien" }, "Respuesta al paciente · " + c.origen_respuesta), c.respuesta));
+  }
+  DATOS.workflow.casos.forEach((c, i) => {
+    const b = el("button", { class: "fila-wf", type: "button", "aria-pressed": "false", onclick: () => mostrar(i) },
+      el("span", { class: "id" }, c.id), el("span", { class: "t" }, c.caso), chipEstado(c.estado));
+    botones.push(b); lista.append(b);
+  });
+  const primeroQueSeDetiene = DATOS.workflow.casos.findIndex((c) => c.estado === "REVISION_HUMANA");
+  mostrar(primeroQueSeDetiene >= 0 ? primeroQueSeDetiene : 0);
+  document.getElementById("fuente-wf").textContent =
+    "Fuente: " + DATOS.workflow.archivo + " · " + DATOS.workflow.encabezado.replace(/^Workflow · /, "");
+})();
+
+/* ── Fuentes ── */
+(function fuentes() {
+  const ul = document.getElementById("fuentes");
+  for (const clave of ["entrega_2", "workflow_hito1", "workflow", "comparacion", "agente"]) {
+    const d = DATOS[clave];
+    ul.append(el("li", {}, el("code", {}, d.archivo), " · " + d.resultado.ok + "/" + d.resultado.total + " · " + d.fecha));
+  }
+})();
+
+/* ── En vivo: solo con el servidor local (entrega_3/demo/servidor.py) ── */
+(function vivo() {
+  const cont = document.getElementById("vivo-contenido");
+  const comoActivar = (motivo) => el("div", { class: "aviso" },
+    motivo ? el("div", { style: "margin-bottom:6px" }, motivo) : null,
+    "Para activarlo, desde la raíz del repo corré ", el("code", {}, "python entrega_3/demo/servidor.py"),
+    " y abrí ", el("code", {}, "localhost:8000"), ". Necesita la API key en el ", el("code", {}, ".env"),
+    ". Mientras tanto, todo lo de arriba funciona con las corridas grabadas.");
+  if (!location.protocol.startsWith("http")) { cont.append(comoActivar(null)); return; }
+  fetch("/api/estado").then((r) => r.json()).then((estado) => {
+    if (!estado.disponible) { cont.append(comoActivar(estado.motivo)); return; }
+    const texto = el("textarea", { maxlength: "1000", placeholder: "Escribí una consulta como la mandaría un paciente…", "aria-label": "Consulta" });
+    const boton = el("button", { class: "boton primario", type: "button" }, "Preguntarle al agente");
+    const info = el("div", { class: "estado-vivo" }, "Modelo: " + estado.modelo + " · la respuesta aparece arriba, en el reproductor del agente.");
+    const ejemplos = ["Soy Ana Torres, DNI 31.456.789. ¿Qué cubre mi obra social para un campo visual?",
+      "¿Qué horario tiene la sede Belgrano los sábados?",
+      "Hola, DNI 28.999.111, quiero cancelar mi turno con la Dra. Ríos. ¿Me cobran?"];
+    async function enviar() {
+      const mensaje = texto.value.trim();
+      if (!mensaje) { texto.focus(); return; }
+      boton.disabled = true;
+      info.replaceChildren(el("span", { class: "girando" }), "El agente está pensando… (puede tardar unos segundos)");
+      try {
+        const r = await fetch("/api/consulta", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                 body: JSON.stringify({ mensaje }) });
+        const datos = await r.json();
+        if (!r.ok) throw new Error(datos.error || ("error " + r.status));
+        info.textContent = "Listo: " + (NOMBRE_ESTADO[datos.caso.estado] || datos.caso.estado) + " (" + datos.caso.motivo + ").";
+        window.agregarCasoVivo(datos.caso);
+      } catch (e) {
+        info.textContent = "No se pudo consultar: " + e.message;
+      } finally { boton.disabled = false; }
+    }
+    boton.addEventListener("click", enviar);
+    texto.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) enviar(); });
+    cont.append(el("div", { class: "tarjeta vivo-caja" }, texto,
+      el("div", { class: "ejemplos" }, ejemplos.map((t) => el("button", { type: "button", onclick: () => { texto.value = t; texto.focus(); } }, t))),
+      el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, boton, info)));
+  }).catch(() => cont.append(comoActivar("No se pudo hablar con el servidor local.")));
+})();
+</script>
+</body>
+</html>

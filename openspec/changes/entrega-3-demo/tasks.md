@@ -6,7 +6,7 @@
 
 ## 2. Página
 
-- [ ] 2.1 Escribir `entrega_3/demo/plantilla.html` (design D3 y D4) con el hilo conductor, el reproductor del agente con el diagrama del grafo, la comparación del RAG y los casos del workflow; que `generar.py` escriba `entrega_3/demo/index.html`. Tests: regenerar da el `index.html` commiteado, la página no carga nada de otro origen, ningún archivo de `entrega_3/demo/` contiene `gsk_`, `sk-`, `AIza`, `sk-ant-` u `org_`, y generar con una key falsa en el entorno no la incluye en la página. Verificar con `python entrega_3/demo/generar.py`, abriendo la página con doble clic en claro, oscuro y ancho de celular, y con **tu revisión antes del commit**
+- [x] 2.1 Escribir `entrega_3/demo/plantilla.html` (design D3 y D4) con el hilo conductor, el reproductor del agente con el diagrama del grafo, la comparación del RAG y los casos del workflow; que `generar.py` escriba `entrega_3/demo/index.html`. Tests: regenerar da el `index.html` commiteado, la página no carga nada de otro origen, ningún archivo de `entrega_3/demo/` contiene `gsk_`, `sk-`, `AIza`, `sk-ant-` u `org_`, y generar con una key falsa en el entorno no la incluye en la página. Verificar con `python entrega_3/demo/generar.py`, abriendo la página con doble clic en claro, oscuro y ancho de celular, y con **tu revisión antes del commit**
 
 ## 3. Modo local
 

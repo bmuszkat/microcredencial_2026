@@ -27,6 +27,9 @@ EVIDENCIAS = {
     "agente": EVIDENCIA / "agente_groq_2026-11-28.txt",
 }
 EVALUACION_E2 = RAIZ / "entrega_2" / "evidencia" / "evaluacion_v2.json"
+PLANTILLA = DEMO / "plantilla.html"
+PAGINA = DEMO / "index.html"
+MARCADOR = "__DATOS_DE_LA_DEMO__"
 
 
 class EvidenciaInvalida(ValueError):
@@ -290,12 +293,30 @@ def armar_datos() -> dict:
     }
 
 
+def armar_pagina(datos: dict) -> str:
+    """La plantilla con los datos adentro, como JSON en un <script type="application/json">."""
+    plantilla = PLANTILLA.read_text(encoding="utf-8").replace("\r\n", "\n")   # git puede pasarla a CRLF
+    if plantilla.count(MARCADOR) != 1:
+        raise ValueError(f"la plantilla tiene que tener el marcador {MARCADOR} exactamente una vez")
+    # "</" cortaría el <script>: "<\/" es el mismo texto en JSON
+    json_datos = json.dumps(datos, ensure_ascii=False, indent=1).replace("</", "<\\/")
+    return plantilla.replace(MARCADOR, json_datos)
+
+
+def escribir_pagina() -> str:
+    pagina = armar_pagina(armar_datos())
+    PAGINA.write_text(pagina, encoding="utf-8", newline="\n")
+    return pagina
+
+
 if __name__ == "__main__":
     try:
         sys.stdout.reconfigure(encoding="utf-8")
     except (AttributeError, ValueError):
         pass
+    pagina = escribir_pagina()
     datos = armar_datos()
     for clave in ("entrega_2", "workflow_hito1", "workflow", "comparacion", "agente"):
         r = datos[clave]["resultado"]
         print(f"{clave:<15} {r['ok']}/{r['total']}  ({datos[clave]['archivo']})")
+    print(f"Página: {_relativa(PAGINA)} ({len(pagina.encode('utf-8')) // 1024} KB)")

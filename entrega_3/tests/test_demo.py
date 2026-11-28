@@ -80,3 +80,42 @@ def test_resultado_que_no_coincide_con_los_casos_es_un_error(tmp_path):
     texto = generar.EVIDENCIAS["workflow"].read_text(encoding="utf-8").replace("Resultado: 12/12", "Resultado: 11/12")
     with pytest.raises(generar.EvidenciaInvalida, match="no coincide"):
         generar.parsear_workflow(_evidencia_falsa(tmp_path, "workflow_falso.txt", texto))
+
+
+# ── Página (tarea 2.1) ────────────────────────────────────────────────────────
+
+import re  # noqa: E402
+
+PATRON_KEY = re.compile(r"gsk_[A-Za-z0-9]{8,}|sk-ant-|AIza[0-9A-Za-z_-]{10,}|\bsk-[A-Za-z0-9]{16,}|org_[A-Za-z0-9]{6,}")
+
+
+def test_la_pagina_commiteada_esta_al_dia_con_la_evidencia(datos):
+    commiteada = generar.PAGINA.read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert generar.armar_pagina(datos) == commiteada, "volver a correr: python entrega_3/demo/generar.py"
+
+
+def test_la_pagina_no_carga_nada_de_otro_origen():
+    pagina = generar.PAGINA.read_text(encoding="utf-8")
+    assert not re.search(r"https?://|//cdn|<link\b|<script\s+src=|@import", pagina)
+
+
+def test_la_pagina_trae_los_datos_y_ninguno_corta_el_script(datos):
+    pagina = generar.armar_pagina(datos)
+    assert pagina.count("</script>") == 2          # el JSON de datos y el código
+    assert generar.MARCADOR not in pagina
+    assert "Interceptada" in pagina and "reprogramar_turno" in pagina
+
+
+def test_ningun_archivo_de_la_demo_contiene_una_key():
+    for ruta in DEMO.rglob("*"):
+        if ruta.is_file() and ruta.suffix in {".py", ".html", ".js", ".json", ".css", ".md", ".txt"}:
+            encontrado = PATRON_KEY.search(ruta.read_text(encoding="utf-8"))
+            assert encontrado is None, f"{ruta.name}: {encontrado.group(0)[:8]}…"
+
+
+def test_generar_con_una_key_en_el_entorno_no_la_incluye(monkeypatch, datos):
+    falsa = "gsk_" + "FALSA" * 8
+    monkeypatch.setenv("GROQ_API_KEY", falsa)
+    monkeypatch.setenv("OPENAI_API_KEY", falsa)
+    pagina = generar.armar_pagina(generar.armar_datos())
+    assert falsa not in pagina and not PATRON_KEY.search(pagina)
