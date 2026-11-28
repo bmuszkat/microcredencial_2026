@@ -2,7 +2,7 @@
 
 ## 1. Datos desde la evidencia
 
-- [ ] 1.1 Implementar en `entrega_3/demo/generar.py` el resultado de la Entrega 2 desde `evaluacion_v2.json` y los parsers de las cuatro evidencias (design D2): workflow (9 y 12 casos), comparación (5 preguntas) y agente (6 casos), con respuestas de varias líneas y error con archivo y línea ante una línea desconocida. Tests en `entrega_3/tests/test_demo.py`: 46/50 de la Entrega 2, cantidad de casos, `Resultado` coincidente, A1 con la llamada interceptada, una respuesta de varias líneas completa y el error. Verificar con `pytest entrega_3`
+- [x] 1.1 Implementar en `entrega_3/demo/generar.py` el resultado de la Entrega 2 desde `evaluacion_v2.json` y los parsers de las cuatro evidencias (design D2): workflow (9 y 12 casos), comparación (5 preguntas) y agente (6 casos), con respuestas de varias líneas y error con archivo y línea ante una línea desconocida. Tests en `entrega_3/tests/test_demo.py`: 46/50 de la Entrega 2, cantidad de casos, `Resultado` coincidente, A1 con la llamada interceptada, una respuesta de varias líneas completa y el error. Verificar con `pytest entrega_3`
 
 ## 2. Página
 
