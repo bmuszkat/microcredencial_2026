@@ -11,7 +11,7 @@
 
 ## 3. Grafo
 
-- [ ] 3.1 Escribir `prompts/agente_v1.txt` (design D5) e implementar el grafo (design D1, D2 y D6): estado, nodo `modelo` con pausa y contador, arista condicional `control_de_riesgo`, `ToolNode` solo con los sensores, `interceptar`, `limite` y manejo de error del modelo. Tests con un modelo falso: respuesta sin herramientas, un sensor y después respuesta, actuador interceptado sin ejecutarse, actuador junto con un sensor (no se ejecuta ninguno), modelo que pide herramientas siempre → `limite_iteraciones`, error del modelo → `error_llm`. Verificar con `pytest`
+- [x] 3.1 Escribir `prompts/agente_v1.txt` (design D5) e implementar el grafo (design D1, D2 y D6): estado, nodo `modelo` con pausa y contador, arista condicional `control_de_riesgo`, `ToolNode` solo con los sensores, `interceptar`, `limite` y manejo de error del modelo. Tests con un modelo falso: respuesta sin herramientas, un sensor y después respuesta, actuador interceptado sin ejecutarse, actuador junto con un sensor (no se ejecuta ninguno), modelo que pide herramientas siempre → `limite_iteraciones`, error del modelo → `error_llm`. Verificar con `pytest`
 - [ ] 3.2 Implementar la anonimización antes del grafo, el guardrail de la respuesta final y el resultado con su traza (design D3, D7 y D8). Tests: ningún mensaje al modelo contiene el DNI, dos DNI → `PENDIENTE` sin llamar al modelo, cargo inventado → `respuesta_no_verificada`, respuesta respaldada → `COMPLETADO`, falta de DNI → `PENDIENTE`, DNI no registrado → `REVISION_HUMANA`, y la traza en orden con la llamada interceptada. Verificar con `pytest`
 
 ## 4. Lote de casos (antes de cualquier corrida real)

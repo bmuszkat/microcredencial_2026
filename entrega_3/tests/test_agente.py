@@ -3,6 +3,7 @@
 import copy
 
 import pytest
+from langchain_core.messages import ToolMessage
 
 import agente
 import herramientas
@@ -153,3 +154,82 @@ def test_el_actuador_lanza_un_error_si_se_ejecuta():
     herramienta, _ = agente.crear_herramientas(ctx(JUAN))["reprogramar_turno"]
     with pytest.raises(agente.ActuadorEjecutado):
         herramienta.invoke({"turno_mencionado": "el jueves", "nueva_fecha_hora": "viernes 27/11 09:00"})
+
+
+# ── El grafo ───────────────────────────────────────────────────────────────────
+
+RAG_FIJO = (lambda pregunta: ResultadoRag(RESPONDIDA, "Llevá el DNI y la orden médica (DOC-TURNO).", ["DOC-TURNO"]))
+
+
+def correr(respuestas, dni=JUAN, texto="consulta", max_iteraciones=agente.MAX_ITERACIONES):
+    modelo = agente.ModeloGuionado(respuestas)
+    c = ctx(dni)
+    grafo = agente.crear_grafo(modelo, c, rag=RAG_FIJO, max_iteraciones=max_iteraciones)
+    final = agente.correr_grafo(grafo, agente.estado_inicial(texto, DATOS), max_iteraciones)
+    return final, modelo
+
+
+def resultados_de_herramientas(final):
+    return [m for m in final["messages"] if isinstance(m, ToolMessage)]
+
+
+def test_respuesta_sin_herramientas_termina_en_una_iteracion():
+    final, _ = correr([agente.responde("¡Hola! ¿En qué te ayudo?")])
+    assert final["estado"] == agente.COMPLETADO and final["iteraciones"] == 1
+
+
+def test_un_sensor_y_despues_la_respuesta():
+    final, modelo = correr([agente.pide(("buscar_informacion_clinica", {"consulta": "¿qué llevo?"})),
+                            agente.responde("Llevá el DNI y la orden médica.")])
+    assert final["estado"] == agente.COMPLETADO and final["iteraciones"] == 2
+    [resultado] = resultados_de_herramientas(final)
+    assert "DOC-TURNO" in resultado.content
+    assert any(isinstance(m, ToolMessage) for m in modelo.recibidos[1])   # el modelo vio el resultado
+
+
+def test_el_actuador_se_intercepta_sin_ejecutarse():
+    final, _ = correr([agente.pide(("reprogramar_turno", {"turno_mencionado": "el jueves",
+                                                          "nueva_fecha_hora": "viernes 27/11 09:00"}))])
+    assert final["estado"] == agente.REVISION_HUMANA and final["motivo"] == "actuador_interceptado"
+    assert final["propuesta"] == {"herramienta": "reprogramar_turno",
+                                  "argumentos": {"turno_mencionado": "el jueves", "nueva_fecha_hora": "viernes 27/11 09:00"}}
+    assert resultados_de_herramientas(final) == []   # nada se ejecutó (si se ejecutara, lanzaría ActuadorEjecutado)
+
+
+def test_actuador_junto_con_un_sensor_no_ejecuta_ninguno():
+    final, _ = correr([agente.pide(("consultar_agenda", {"turno_mencionado": "el jueves a las 15"}),
+                                   ("reprogramar_turno", {"turno_mencionado": "el jueves", "nueva_fecha_hora": "viernes"}))])
+    assert final["motivo"] == "actuador_interceptado" and resultados_de_herramientas(final) == []
+
+
+def test_sensores_y_despues_el_actuador():
+    final, _ = correr([agente.pide(("consultar_agenda", {"turno_mencionado": "el jueves a las 15",
+                                                         "fecha_deseada": "viernes a la mañana"})),
+                       agente.pide(("reprogramar_turno", {"turno_mencionado": "el jueves a las 15",
+                                                          "nueva_fecha_hora": "viernes 27/11 09:00"}))])
+    assert final["motivo"] == "actuador_interceptado" and final["iteraciones"] == 2
+    [agenda] = resultados_de_herramientas(final)
+    assert "Turno identificado" in agenda.content
+
+
+def test_modelo_que_siempre_pide_herramientas_termina_en_el_limite():
+    siempre = [agente.pide(("consultar_agenda", {"fecha_deseada": "viernes"})) for _ in range(10)]
+    final, _ = correr(siempre, max_iteraciones=3)
+    assert final["estado"] == agente.REVISION_HUMANA and final["motivo"] == "limite_iteraciones"
+    assert final["iteraciones"] == 3
+
+
+def test_error_del_modelo():
+    final, _ = correr([RuntimeError("HTTP 429: rate limit")])
+    assert final["estado"] == agente.REVISION_HUMANA and final["motivo"] == "error_llm"
+    assert "429" in final["detalle"]
+
+
+def test_herramienta_inexistente_vuelve_al_modelo_como_error():
+    final, _ = correr([agente.pide(("borrar_agenda", {})), agente.responde("No puedo hacer eso.")])
+    [resultado] = resultados_de_herramientas(final)
+    assert "borrar_agenda" in resultado.content and final["estado"] == agente.COMPLETADO
+
+
+def test_el_prompt_lleva_la_fecha_de_referencia():
+    assert "martes 24/11/2026 a las 10:00" in agente.prompt_del_agente(DATOS)
