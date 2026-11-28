@@ -681,6 +681,8 @@ El modelo **no** consultó el RAG por la política de cargos. No hacía falta, p
 | `test_agente.py` | 43 | Un test por escenario de `consultar_agenda` (turno con cargo, menos de 24 h, sin DNI, DNI fuera del padrón, turno que no coincide sin revelar el registrado, varios turnos); el RAG respondido, sin información y no verificado; ninguna herramienta con parámetro `dni`; el actuador interceptado sin ejecutarse, también cuando viene junto con un sensor; el límite de iteraciones; el error de la API; ningún mensaje al modelo con el DNI; el guardrail (un cargo o una hora inventados se descartan); la traza en orden; y la consola |
 | `test_lote_agente.py` | 22 | Estructura del lote, DNI coherentes con el padrón, cada caso da lo esperado en simulación y la comparación detecta los desvíos |
 
+**Demo visual.** [`demo/index.html`](demo/index.html) reproduce estas trazas paso a paso sobre el diagrama del agente, junto con la comparación del RAG y los casos del workflow, leídos de las mismas evidencias. Con `python entrega_3/demo/servidor.py` se le puede hacer una consulta libre al agente real desde la página, sin que la API key salga de la compu.
+
 ### Relación con el workflow
 
 El agente **no reemplaza** al workflow: coexisten y comparten las mismas piezas (reglas, sensores, RAG y plantillas de acuse).

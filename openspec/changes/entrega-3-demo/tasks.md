@@ -14,7 +14,7 @@
 
 ## 4. Documentación
 
-- [ ] 4.1 Actualizar el `README.md` (comandos de la demo y la carpeta en la estructura) y sumar una línea en la Parte C del informe que apunte a la demo. Verificar que los comandos corren tal cual desde la raíz
+- [x] 4.1 Actualizar el `README.md` (comandos de la demo y la carpeta en la estructura) y sumar una línea en la Parte C del informe que apunte a la demo. Verificar que los comandos corren tal cual desde la raíz
 
 ## 5. Verificación final
 

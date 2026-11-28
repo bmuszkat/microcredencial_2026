@@ -81,12 +81,16 @@ python entrega_3/workflow.py "mensaje libre"   # un mensaje suelto contra el LLM
 python entrega_3/agente.py                     # agente sobre el lote de 6 casos (~4 min con Groq gratis)
 python entrega_3/agente.py --simulacion        # el lote con respuestas simuladas, sin llamar a la API
 python entrega_3/agente.py "consulta libre"    # una consulta suelta contra el LLM real
+python entrega_3/demo/generar.py               # regenera la página de la demo desde las evidencias
+python entrega_3/demo/servidor.py              # la demo con el agente en vivo en localhost:8000
 python -m pytest entrega_3                     # pruebas automáticas (no usan la API)
 ```
 
 **Workflow:** cada caso muestra la traza paso a paso (📏 regla, 🤖 LLM, 🔎 sensor), el estado de cada intención, el estado global y la respuesta al paciente, y al final cuántos casos dieron el estado esperado. Las preguntas informativas (intención `otra`) las responde el RAG, así que el workflow con Groq necesita el entorno del RAG (ver abajo); si no está disponible, esos mensajes quedan en revisión humana y el resto del lote corre igual. Con Groq espera 20 s entre llamadas (`--pausa N` para cambiarlo). Sin ninguna key corre en modo simulación. Los datos de la clínica (padrón, agenda, estudios y política de cargos) son ficticios y están en `entrega_3/datos/`.
 
 **Agente (Parte C):** cada caso muestra el mensaje que vio el modelo (con `[DNI]` en lugar del documento), cada herramienta que pidió con su resultado, la llamada al actuador interceptada si la hubo, el estado, la respuesta al paciente y si coincide con lo esperado. El agente usa Groq u OpenAI con LangChain; la herramienta de información usa el RAG, así que también necesita el entorno del RAG. Con Groq espera 20 s entre llamadas (`--pausa N`). Sin key corre en modo simulación.
+
+**Demo:** `entrega_3/demo/index.html` se abre con doble clic, sin internet. Muestra el recorrido con los resultados reales, el reproductor de trazas del agente con el grafo, la comparación del RAG y los casos del workflow, todo leído de las evidencias. Con `servidor.py` suma un cuadro para consultar al agente real: el servidor escucha solo en tu compu y la API key se queda en el `.env`, nunca llega a la página.
 
 **RAG (Parte B):** necesita el entorno con Python 3.10 a 3.13 y las dependencias de `entrega_3/requirements.txt` (ver arriba). La búsqueda no usa API key: los embeddings se calculan en la compu con el modelo `jinaai/jina-embeddings-v2-base-es`, que **se baja la primera vez que se indexa (unos 640 MB)** y queda en la caché. El índice se guarda en `entrega_3/indice_chroma/` (no se sube: se regenera desde el corpus, y se reindexa solo si el corpus cambió).
 
@@ -140,6 +144,7 @@ python entrega_3/rag.py comparar --simulacion            # lo mismo sin llamar a
 │   ├── informe.md            ← Parte A (diagrama y prueba de falla controlada), Parte B (corpus, arquitectura, comparación e integración) y Parte C (agente)
 │   ├── requirements.txt      ← dependencias de la Entrega 3: las base + RAG + LangGraph (pip install -r entrega_3/requirements.txt)
 │   ├── workflow.py           ← los 12 pasos, la traza y el punto de entrada por consola; `otra` pasa por el RAG
+│   ├── demo/                 ← página de la Entrega 3 (index.html), su generador y el servidor local del agente
 │   ├── agente.py             ← Parte C: herramientas, grafo LangGraph con control de riesgo y la consola del agente
 │   ├── rag.py                ← Parte B: cadena LCEL, guardrail de citas y montos, y la consola del RAG
 │   ├── base_conocimiento.py  ← embeddings locales (jina) + índice ChromaDB con filtro de vigencia y umbral
