@@ -17,14 +17,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Callable, Optional, Sequence, TypedDict
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 import herramientas
 import reglas
-from redactor import DIAS, fecha_corta, monto
+from redactor import ACUSE_REVISION, DIAS, PREGUNTAS, _fecha_respaldada, fecha_corta, monto, valores_del_texto
 from reglas import PENDIENTE, REVISION_HUMANA
 
 COMPLETADO = reglas.COMPLETADO
@@ -228,6 +228,46 @@ def crear_herramientas(ctx: Contexto, rag: Optional[Callable] = None) -> dict:
     }
 
 
+# ── Guardrail de la respuesta final (design D7) ───────────────────────────────
+
+def texto_de(mensaje: BaseMessage) -> str:
+    contenido = mensaje.content
+    if isinstance(contenido, str):
+        return contenido
+    return " ".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in contenido)
+
+
+def valores_respaldados(textos: list[str], anio: int) -> tuple[set[int], list, set[str]]:
+    """Montos, fechas y horas que aparecen en los resultados de las herramientas de esta ejecución."""
+    montos, fechas, horas = set(), [], set()
+    for texto in textos:
+        m, f, h = valores_del_texto(texto)
+        montos |= {valor for _, valor in m}
+        horas |= {valor for _, valor in h}
+        for _, (dia, mes, _) in f:
+            if mes:
+                try:
+                    fechas.append(datetime(anio, mes, dia).date())
+                except ValueError:
+                    pass
+    return montos, fechas, horas
+
+
+def verificar_respuesta_final(texto: str, resultados: list[str], dni: Optional[str], anio: int) -> list[str]:
+    """
+    Valores de la respuesta final que NO salieron de ninguna herramienta (vacío = la respuesta pasa).
+    Mismo criterio que el paso 11 de la Parte A: el modelo puede redactar, no aportar datos.
+    """
+    montos_ok, fechas_ok, horas_ok = valores_respaldados(resultados, anio)
+    montos, fechas, horas = valores_del_texto(texto)
+    sin_respaldo = [original for original, valor in montos if valor not in montos_ok]
+    sin_respaldo += [original for original, (d, m, s) in fechas if not _fecha_respaldada(d, m, s, fechas_ok)]
+    sin_respaldo += [original for original, valor in horas if valor not in horas_ok]
+    if dni and dni in texto.replace(".", "").replace(" ", ""):
+        sin_respaldo.append("DNI del paciente")
+    return sin_respaldo
+
+
 # ── El grafo (design D1, D2 y D6) ─────────────────────────────────────────────
 
 class EstadoAgente(TypedDict):
@@ -291,6 +331,17 @@ def crear_grafo(modelo, ctx: Contexto, rag: Optional[Callable] = None, pausa: fl
         return {"estado": REVISION_HUMANA, "motivo": "limite_iteraciones"}
 
     def nodo_verificar(estado: EstadoAgente) -> dict:
+        """La respuesta final pasa por el guardrail y se decide el estado (design D7 y D8)."""
+        if DNI_NO_REGISTRADO in ctx.avisos:
+            return {"estado": REVISION_HUMANA, "motivo": "dni_no_registrado"}
+        texto = texto_de(estado["messages"][-1])
+        resultados = [texto_de(m) for m in estado["messages"] if isinstance(m, ToolMessage)]
+        sin_respaldo = verificar_respuesta_final(texto, resultados, ctx.dni, herramientas.ahora(ctx.datos).year)
+        if sin_respaldo:
+            return {"estado": REVISION_HUMANA, "motivo": "respuesta_no_verificada",
+                    "detalle": "valores sin respaldo en las herramientas: " + ", ".join(sin_respaldo)}
+        if FALTA_DNI in ctx.avisos:
+            return {"estado": PENDIENTE, "motivo": "falta_dni"}
         return {"estado": COMPLETADO, "motivo": "respondida"}
 
     grafo = StateGraph(EstadoAgente)
@@ -350,3 +401,66 @@ def pide(*llamadas: tuple[str, dict]) -> AIMessage:
 
 def responde(texto: str) -> AIMessage:
     return AIMessage(content=texto)
+
+
+# ── Ejecución completa: anonimizar, correr el grafo y armar el resultado (design D3 y D8) ──
+
+RESPUESTA_INTERCEPTADA = ("¡Hola! Recibí tu pedido para cambiar el turno. Los cambios en la agenda los confirma una "
+                          "persona del equipo de la clínica: ya le pasamos tu pedido y te va a responder por este "
+                          "medio. Hasta entonces, tu turno sigue igual.")
+
+
+@dataclass
+class ResultadoAgente:
+    estado: str
+    motivo: str
+    respuesta: str                       # lo que recibe el paciente
+    iteraciones: int = 0
+    traza: list[dict] = field(default_factory=list)
+    propuesta: Optional[dict] = None     # el actuador interceptado, para quien revise
+    detalle: Optional[str] = None        # por qué no se verificó o qué error hubo
+    texto_modelo: Optional[str] = None   # la respuesta final del modelo, aunque se haya descartado
+    texto_enviado: str = ""              # el mensaje anonimizado que vio el modelo
+
+
+def armar_traza(final: EstadoAgente) -> list[dict]:
+    """Pedidos de herramientas, resultados y llamadas interceptadas, en orden (spec: resultado y traza)."""
+    traza = []
+    mensajes = list(final["messages"])
+    interceptado = final.get("motivo") == "actuador_interceptado"
+    for i, m in enumerate(mensajes):
+        if isinstance(m, AIMessage) and m.tool_calls:
+            ultimo = i == len(mensajes) - 1
+            for c in m.tool_calls:
+                traza.append({"tipo": "interceptada" if interceptado and ultimo else "pide",
+                              "herramienta": c["name"], "argumentos": c["args"]})
+        elif isinstance(m, ToolMessage):
+            traza.append({"tipo": "resultado", "herramienta": m.name, "texto": texto_de(m)})
+        elif isinstance(m, AIMessage):
+            traza.append({"tipo": "respuesta", "texto": texto_de(m)})
+    return traza
+
+
+def ejecutar(mensaje: str, modelo, datos: Optional[dict] = None, rag: Optional[Callable] = None,
+             pausa: float = 0, max_iteraciones: int = MAX_ITERACIONES) -> ResultadoAgente:
+    """Procesa una consulta de punta a punta. El DNI se queda en el código: el modelo recibe [DNI]."""
+    datos = datos if datos is not None else herramientas.cargar_datos()
+    anonimizado = reglas.anonimizar_dni(mensaje)
+    if anonimizado.multiples:   # el código no adivina cuál es el DNI del paciente: no se llama al modelo
+        return ResultadoAgente(PENDIENTE, "dni_multiple", PREGUNTAS["varios_dni"], texto_enviado=anonimizado.texto)
+
+    ctx = Contexto(dni=anonimizado.dni, datos=datos)
+    grafo = crear_grafo(modelo, ctx, rag, pausa, max_iteraciones)
+    final = correr_grafo(grafo, estado_inicial(anonimizado.texto, datos), max_iteraciones)
+
+    ultimo = final["messages"][-1]
+    texto_modelo = texto_de(ultimo) if isinstance(ultimo, AIMessage) and not ultimo.tool_calls else None
+    estado, motivo = final["estado"], final["motivo"]
+    if motivo in ("respondida", "falta_dni"):
+        respuesta = texto_modelo or ""
+    elif motivo == "actuador_interceptado":
+        respuesta = RESPUESTA_INTERCEPTADA
+    else:
+        respuesta = ACUSE_REVISION
+    return ResultadoAgente(estado, motivo, respuesta, final["iteraciones"], armar_traza(final), final.get("propuesta"),
+                           final.get("detalle"), texto_modelo, anonimizado.texto)

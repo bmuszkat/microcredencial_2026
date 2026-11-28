@@ -233,3 +233,86 @@ def test_herramienta_inexistente_vuelve_al_modelo_como_error():
 
 def test_el_prompt_lleva_la_fecha_de_referencia():
     assert "martes 24/11/2026 a las 10:00" in agente.prompt_del_agente(DATOS)
+
+
+# ── Ejecución completa: anonimización, guardrail, resultado y traza ────────────
+
+def ejecutar(mensaje, respuestas):
+    modelo = agente.ModeloGuionado(respuestas)
+    return agente.ejecutar(mensaje, modelo, datos=DATOS, rag=RAG_FIJO), modelo
+
+
+def test_ningun_mensaje_al_modelo_contiene_el_dni():
+    r, modelo = ejecutar("Soy Juan, DNI 30.123.456. ¿Me cobran si paso mi turno del jueves a las 15?",
+                         [agente.pide(("consultar_agenda", {"turno_mencionado": "el jueves a las 15"})),
+                          agente.responde("No tiene cargo.")])
+    vistos = " ".join(agente.texto_de(m) for llamada in modelo.recibidos for m in llamada)
+    assert "30123456" not in vistos and "30.123.456" not in vistos and "[DNI]" in vistos
+    assert "Turno identificado" in r.traza[1]["texto"]   # la herramienta sí identificó al paciente
+
+
+def test_dos_dni_no_llaman_al_modelo():
+    r, modelo = ejecutar("Mi DNI es 30.123.456 o 25.678.901, cambiá mi turno", [])
+    assert (r.estado, r.motivo) == (agente.PENDIENTE, "dni_multiple") and modelo.recibidos == []
+    assert "DNI" in r.respuesta
+
+
+def test_cargo_inventado_se_descarta():
+    r, _ = ejecutar("DNI 30123456. ¿Me cobran si paso mi turno del jueves a las 15?",
+                    [agente.pide(("consultar_agenda", {"turno_mencionado": "el jueves a las 15"})),
+                     agente.responde("Sí, tiene un cargo de $5.000.")])
+    assert (r.estado, r.motivo) == (agente.REVISION_HUMANA, "respuesta_no_verificada")
+    assert "$5.000" in r.detalle and r.respuesta == agente.ACUSE_REVISION and r.texto_modelo
+
+
+def test_respuesta_respaldada_llega_al_paciente():
+    final = "Tu turno es el jueves 26/11 a las 15:00 y no tiene cargo. Hay lugar el viernes 27/11 a las 09:00."
+    r, _ = ejecutar("DNI 30123456. Quiero pasar mi turno del jueves a las 15 al viernes a la mañana, ¿me cobran?",
+                    [agente.pide(("consultar_agenda", {"turno_mencionado": "el jueves a las 15",
+                                                       "fecha_deseada": "viernes a la mañana"})),
+                     agente.responde(final)])
+    assert (r.estado, r.motivo) == (agente.COMPLETADO, "respondida") and r.respuesta == final
+
+
+def test_horario_inventado_se_descarta():
+    r, _ = ejecutar("¿Hay lugar el viernes a la mañana con la Dra. López?",
+                    [agente.pide(("consultar_agenda", {"fecha_deseada": "viernes a la mañana", "profesional": "López"})),
+                     agente.responde("Sí, el viernes 27/11 a las 11:45.")])
+    assert r.motivo == "respuesta_no_verificada" and "11:45" in r.detalle
+
+
+def test_el_dni_en_la_respuesta_se_descarta():
+    r, _ = ejecutar("DNI 30123456, ¿qué llevo al turno?",
+                    [agente.responde("Juan (DNI 30.123.456), llevá la orden.")])
+    assert r.motivo == "respuesta_no_verificada" and "DNI" in r.detalle
+
+
+def test_falta_dni_queda_pendiente_con_la_pregunta_del_modelo():
+    r, _ = ejecutar("Quiero pasar mi turno del jueves con la Dra. López al viernes",
+                    [agente.pide(("consultar_agenda", {"turno_mencionado": "el jueves", "profesional": "Dra. López"})),
+                     agente.responde("Para buscar tu turno necesito tu número de DNI. ¿Me lo pasás?")])
+    assert (r.estado, r.motivo) == (agente.PENDIENTE, "falta_dni") and "DNI" in r.respuesta
+
+
+def test_dni_no_registrado_va_a_revision_con_el_acuse():
+    r, _ = ejecutar("DNI 40.111.222. ¿Me cobran si cancelo mi turno del jueves?",
+                    [agente.pide(("consultar_agenda", {"turno_mencionado": "el jueves"})),
+                     agente.responde("No pude encontrarte en el sistema.")])
+    assert (r.estado, r.motivo) == (agente.REVISION_HUMANA, "dni_no_registrado")
+    assert r.respuesta == agente.ACUSE_REVISION
+
+
+def test_traza_en_orden_con_la_llamada_interceptada():
+    r, _ = ejecutar("DNI 30123456. ¿Me cobran si paso mi turno del jueves a las 15 al viernes? Si no, pasámelo.",
+                    [agente.pide(("buscar_informacion_clinica", {"consulta": "cargo por reprogramar"})),
+                     agente.pide(("consultar_agenda", {"turno_mencionado": "el jueves a las 15",
+                                                       "fecha_deseada": "viernes a la mañana"})),
+                     agente.pide(("reprogramar_turno", {"turno_mencionado": "el jueves a las 15",
+                                                        "nueva_fecha_hora": "viernes 27/11 09:00"}))])
+    pasos = [(p["tipo"], p.get("herramienta")) for p in r.traza]
+    assert pasos == [("pide", "buscar_informacion_clinica"), ("resultado", "buscar_informacion_clinica"),
+                     ("pide", "consultar_agenda"), ("resultado", "consultar_agenda"),
+                     ("interceptada", "reprogramar_turno")]
+    assert (r.estado, r.motivo) == (agente.REVISION_HUMANA, "actuador_interceptado")
+    assert r.respuesta == agente.RESPUESTA_INTERCEPTADA and r.iteraciones == 3
+    assert r.propuesta["argumentos"]["nueva_fecha_hora"] == "viernes 27/11 09:00"
