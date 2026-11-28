@@ -18,7 +18,7 @@
 
 ## 5. Verificación final
 
-- [ ] 5.1 Correr la suite completa, `python entrega_3/demo/generar.py` sin cambios en `git status`, buscar keys en el historial (`gsk_`, `sk-`, `AIza`, `sk-ant-`, `org_`) y `openspec validate entrega-3-demo --strict`
+- [x] 5.1 Correr la suite completa, `python entrega_3/demo/generar.py` sin cambios en `git status`, buscar keys en el historial (`gsk_`, `sk-`, `AIza`, `sk-ant-`, `org_`) y `openspec validate entrega-3-demo --strict`
 
 ## Workflow follow-up
 
