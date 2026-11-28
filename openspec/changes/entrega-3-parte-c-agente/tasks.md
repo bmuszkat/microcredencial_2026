@@ -25,7 +25,7 @@
 
 ## 6. Documentación
 
-- [ ] 6.1 Escribir en `entrega_3/informe.md` la Parte C: C.1 (tabla de herramientas con tipo, argumentos y docstring), C.2 (estado, nodos, condición de fin y control de riesgo), C.3 (diagrama Mermaid del agente, artefacto del Hito 2) y C.4 (traza real del test de validación y resultados del lote, con desvíos si los hubo), más la relación con el workflow y las limitaciones. Verificar que cada traza y estado coincida con la evidencia
+- [x] 6.1 Escribir en `entrega_3/informe.md` la Parte C: C.1 (tabla de herramientas con tipo, argumentos y docstring), C.2 (estado, nodos, condición de fin y control de riesgo), C.3 (diagrama Mermaid del agente, artefacto del Hito 2) y C.4 (traza real del test de validación y resultados del lote, con desvíos si los hubo), más la relación con el workflow y las limitaciones. Verificar que cada traza y estado coincida con la evidencia
 - [ ] 6.2 Actualizar el `README.md`: fila de la Entrega 3 y comandos del agente. Verificar que los comandos corren tal cual desde la raíz
 
 ## 7. Verificación final
