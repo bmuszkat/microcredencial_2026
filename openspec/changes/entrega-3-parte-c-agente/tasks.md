@@ -30,7 +30,7 @@
 
 ## 7. Verificación final
 
-- [ ] 7.1 Correr la suite completa (`python -m pytest` en el `.venv`), `python entrega_3/agente.py --simulacion`, buscar keys en el historial (`gsk_`, `sk-`, `AIza`, `sk-ant-`, `org_`) y `openspec validate entrega-3-parte-c-agente --strict`
+- [x] 7.1 Correr la suite completa (`python -m pytest` en el `.venv`), `python entrega_3/agente.py --simulacion`, buscar keys en el historial (`gsk_`, `sk-`, `AIza`, `sk-ant-`, `org_`) y `openspec validate entrega-3-parte-c-agente --strict`
 
 ## Workflow follow-up
 
