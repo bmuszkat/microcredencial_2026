@@ -2,7 +2,7 @@
 
 ## 1. Dependencia
 
-- [ ] 1.1 Sumar `langgraph>=1.0` a `entrega_3/requirements.txt` (con un comentario de para qué se usa) y verificar con `pip install -r entrega_3/requirements.txt` en el `.venv` y `python -c "import langgraph"`
+- [x] 1.1 Sumar `langgraph>=1.0` a `entrega_3/requirements.txt` (con un comentario de para qué se usa) y verificar con `pip install -r entrega_3/requirements.txt` en el `.venv` y `python -c "import langgraph"`
 
 ## 2. Herramientas
 

@@ -9,3 +9,6 @@ langchain-openai>=1.0   # modelo de chat para la cadena (Groq y OpenAI usan el m
 langchain-chroma>=1.0   # base vectorial ChromaDB (instala chromadb)
 fastembed>=0.5          # embeddings locales sin key; el modelo jinaai/jina-embeddings-v2-base-es
                         # se baja la primera vez que se indexa (unos 640 MB)
+
+# Entrega 3, Parte C (agente)
+langgraph>=1.0          # grafo del agente ReAct: estado, nodos, aristas condicionales y ToolNode
