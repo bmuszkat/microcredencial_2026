@@ -16,7 +16,7 @@
 
 ## 4. Lote de casos (antes de cualquier corrida real)
 
-- [ ] 4.1 Escribir `datos/lote_agente.json` con los 6 casos de design D9 (mensaje, estados aceptables, motivo, herramientas requeridas, herramientas que no pueden ejecutarse, textos requeridos y respuestas simuladas) y un test de estructura y de que cada caso pase en simulación. Verificar con `pytest` y **con tu revisión antes del commit**. Este commit tiene que quedar antes de la primera corrida real
+- [x] 4.1 Escribir `datos/lote_agente.json` con los 6 casos de design D9 (mensaje, estados aceptables, motivo, herramientas requeridas, herramientas que no pueden ejecutarse, textos requeridos y respuestas simuladas) y un test de estructura y de que cada caso pase en simulación. Verificar con `pytest` y **con tu revisión antes del commit**. Este commit tiene que quedar antes de la primera corrida real
 
 ## 5. Consola y corrida real
 

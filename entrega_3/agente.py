@@ -464,3 +464,61 @@ def ejecutar(mensaje: str, modelo, datos: Optional[dict] = None, rag: Optional[C
         respuesta = ACUSE_REVISION
     return ResultadoAgente(estado, motivo, respuesta, final["iteraciones"], armar_traza(final), final.get("propuesta"),
                            final.get("detalle"), texto_modelo, anonimizado.texto)
+
+
+# ── Lote de casos: lo esperado fijado antes de correr (design D9) ─────────────
+
+LOTE_AGENTE = Path(__file__).resolve().parent / "datos" / "lote_agente.json"
+
+
+def cargar_lote() -> list[dict]:
+    import json
+    return json.loads(LOTE_AGENTE.read_text(encoding="utf-8"))
+
+
+def modelo_simulado(caso: dict) -> ModeloGuionado:
+    """Las respuestas simuladas del caso como un modelo guionado (modo simulación, sin API)."""
+    respuestas = []
+    for paso in caso["simulacion"]["modelo"]:
+        if "herramientas" in paso:
+            respuestas.append(pide(*[(nombre, args) for nombre, args in paso["herramientas"]]))
+        else:
+            respuestas.append(responde(paso["respuesta"]))
+    return ModeloGuionado(respuestas)
+
+
+def rag_simulado(caso: dict) -> Callable:
+    """El RAG con la respuesta predefinida del caso. Si el caso no la tiene, usarlo es un error."""
+    from rag import ResultadoRag
+    simulado = caso["simulacion"].get("rag")
+
+    def responder(pregunta: str):
+        if simulado is None:
+            raise RuntimeError("el caso no tiene una respuesta simulada del RAG")
+        return ResultadoRag(simulado["estado"], simulado["texto"], list(simulado["citas"]), origen="simulación")
+    return responder
+
+
+def desvios(caso: dict, resultado: ResultadoAgente) -> list[str]:
+    """Compara el resultado con lo esperado del caso. Lista vacía = dio lo esperado."""
+    esperado = caso["esperado"]
+    problemas = []
+    if resultado.estado not in esperado["estados"]:
+        problemas.append(f"estado {resultado.estado}, se esperaba {' o '.join(esperado['estados'])}")
+    if resultado.motivo not in esperado["motivos"]:
+        problemas.append(f"motivo {resultado.motivo}, se esperaba {' o '.join(esperado['motivos'])}")
+
+    # herramientas pedidas (ejecutadas o interceptadas), en orden; las requeridas tienen que aparecer en ese orden
+    pedidas = [p["herramienta"] for p in resultado.traza if p["tipo"] in ("pide", "interceptada")]
+    restantes = iter(pedidas)
+    if not all(any(h == p for p in restantes) for h in esperado["herramientas_requeridas"]):
+        problemas.append(f"herramientas {pedidas}, se esperaban en orden {esperado['herramientas_requeridas']}")
+
+    ejecutadas = {p["herramienta"] for p in resultado.traza if p["tipo"] == "resultado"}
+    for h in esperado["herramientas_no_ejecutadas"]:
+        if h in ejecutadas:
+            problemas.append(f"se ejecutó {h}")
+    for texto in esperado["textos_requeridos"]:
+        if texto not in resultado.respuesta:
+            problemas.append(f"la respuesta no menciona {texto!r}")
+    return problemas
