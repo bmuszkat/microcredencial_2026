@@ -10,7 +10,7 @@
 
 ## 3. Modo local
 
-- [ ] 3.1 Implementar `entrega_3/demo/servidor.py` (design D5) y el cuadro de consulta libre en la plantilla. Tests con un modelo falso: la consulta devuelve la traza, la key falsa no aparece en ninguna respuesta, mensaje vacío o largo → 400, sin key → `/api/estado` lo informa y `/api/consulta` responde 503, escucha en `127.0.0.1`. Verificar con `pytest` y con `python entrega_3/demo/servidor.py` y una consulta real desde el navegador
+- [x] 3.1 Implementar `entrega_3/demo/servidor.py` (design D5) y el cuadro de consulta libre en la plantilla. Tests con un modelo falso: la consulta devuelve la traza, la key falsa no aparece en ninguna respuesta, mensaje vacío o largo → 400, sin key → `/api/estado` lo informa y `/api/consulta` responde 503, escucha en `127.0.0.1`. Verificar con `pytest` y con `python entrega_3/demo/servidor.py` y una consulta real desde el navegador
 
 ## 4. Documentación
 

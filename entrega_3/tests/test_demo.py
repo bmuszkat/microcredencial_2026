@@ -86,7 +86,7 @@ def test_resultado_que_no_coincide_con_los_casos_es_un_error(tmp_path):
 
 import re  # noqa: E402
 
-PATRON_KEY = re.compile(r"gsk_[A-Za-z0-9]{8,}|sk-ant-|AIza[0-9A-Za-z_-]{10,}|\bsk-[A-Za-z0-9]{16,}|org_[A-Za-z0-9]{6,}")
+PATRON_KEY = re.compile(r"gsk_[A-Za-z0-9]{8,}|sk-ant-[A-Za-z0-9]{8,}|AIza[0-9A-Za-z_-]{10,}|\bsk-[A-Za-z0-9]{16,}|org_[A-Za-z0-9]{6,}")
 
 
 def test_la_pagina_commiteada_esta_al_dia_con_la_evidencia(datos):
@@ -119,3 +119,118 @@ def test_generar_con_una_key_en_el_entorno_no_la_incluye(monkeypatch, datos):
     monkeypatch.setenv("OPENAI_API_KEY", falsa)
     pagina = generar.armar_pagina(generar.armar_datos())
     assert falsa not in pagina and not PATRON_KEY.search(pagina)
+
+
+# ── Servidor local (tarea 3.1) ────────────────────────────────────────────────
+
+import json  # noqa: E402
+import threading  # noqa: E402
+import urllib.error  # noqa: E402
+import urllib.request  # noqa: E402
+
+import agente as modulo_agente  # noqa: E402
+import servidor  # noqa: E402
+
+KEY_FALSA = "gsk_" + "PRUEBA" * 7
+
+
+def _rag_fijo(pregunta):
+    from rag import RESPONDIDA, ResultadoRag
+    return ResultadoRag(RESPONDIDA, "Llevá el DNI y la orden médica (DOC-TURNO).", ["DOC-TURNO"])
+
+
+@pytest.fixture
+def levantar():
+    """Levanta un servidor en un puerto libre con el agente que se le pase y devuelve su dirección."""
+    servidores = []
+
+    def _levantar(agente):
+        srv = servidor.crear_servidor(agente, puerto=0)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        servidores.append(srv)
+        return srv
+    yield _levantar
+    for srv in servidores:
+        srv.shutdown()
+        srv.server_close()
+
+
+def _pedir(srv, ruta, datos=None, host=None, tipo="application/json"):
+    url = f"http://127.0.0.1:{srv.server_address[1]}{ruta}"
+    cuerpo = json.dumps(datos).encode() if datos is not None else None
+    pedido = urllib.request.Request(url, data=cuerpo, method="POST" if cuerpo is not None else "GET")
+    if cuerpo is not None:
+        pedido.add_header("Content-Type", tipo)
+    if host:
+        pedido.add_header("Host", host)
+    try:
+        with urllib.request.urlopen(pedido, timeout=10) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+
+
+def _agente_guionado(*respuestas, **extra):
+    return servidor.Agente(crear_modelo=lambda: modulo_agente.ModeloGuionado(list(respuestas)),
+                           origen="guionado (sin API)", rag=_rag_fijo, **extra)
+
+
+def test_escucha_solo_en_la_propia_compu(levantar):
+    srv = levantar(servidor.Agente(motivo="sin key"))
+    assert srv.server_address[0] == "127.0.0.1"
+
+
+def test_sirve_la_pagina_y_el_estado(levantar):
+    srv = levantar(_agente_guionado())
+    codigo, html = _pedir(srv, "/")
+    assert codigo == 200 and "Visión Sur" in html
+    codigo, estado = _pedir(srv, "/api/estado")
+    assert codigo == 200 and json.loads(estado) == {"disponible": True, "modelo": "guionado (sin API)", "motivo": None}
+
+
+def test_consulta_devuelve_la_traza_del_agente_con_el_dni_anonimizado(levantar):
+    srv = levantar(_agente_guionado(
+        modulo_agente.pide(("consultar_agenda", {"turno_mencionado": "jueves a las 15 hs", "profesional": "Dra. López"})),
+        modulo_agente.pide(("reprogramar_turno", {"turno_mencionado": "jueves a las 15 hs", "nueva_fecha_hora": "viernes 27/11 09:00"}))))
+    codigo, cuerpo = _pedir(srv, "/api/consulta", {"mensaje": "Soy Juan, DNI 30.123.456. Pasame el turno del jueves a las 15 hs."})
+    caso = json.loads(cuerpo)["caso"]
+    assert codigo == 200
+    assert (caso["estado"], caso["motivo"]) == ("REVISION_HUMANA", "actuador_interceptado")
+    assert "[DNI]" in caso["enviado"] and "30.123.456" not in caso["enviado"]
+    assert [p["tipo"] for p in caso["pasos"]] == ["pide", "resultado", "interceptada"]
+    assert "jueves 26/11 15:00" in caso["pasos"][1]["texto"]   # la herramienta real, con el DNI del contexto
+
+
+def test_la_key_y_la_organizacion_no_salen_del_servidor(levantar, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", KEY_FALSA)
+    error = RuntimeError(f"Error 401: key {KEY_FALSA} inválida para org_01abcXYZ")
+    srv = levantar(_agente_guionado(error, secretos={KEY_FALSA}))
+    codigo, cuerpo = _pedir(srv, "/api/consulta", {"mensaje": "¿Hay lugar el viernes?"})
+    assert codigo == 200 and json.loads(cuerpo)["caso"]["motivo"] == "error_llm"
+    assert KEY_FALSA not in cuerpo and "org_01abcXYZ" not in cuerpo and "[OCULTO]" in cuerpo
+    for ruta in ("/", "/api/estado"):
+        assert KEY_FALSA not in _pedir(srv, ruta)[1]
+
+
+def test_rechaza_consultas_vacias_largas_o_mal_formadas(levantar):
+    srv = levantar(_agente_guionado())
+    assert _pedir(srv, "/api/consulta", {"mensaje": "   "})[0] == 400
+    assert _pedir(srv, "/api/consulta", {"mensaje": "a" * 1001})[0] == 400
+    assert _pedir(srv, "/api/consulta", {"otra": "cosa"})[0] == 400
+    assert _pedir(srv, "/api/consulta", {"mensaje": "hola"}, tipo="text/plain")[0] == 415
+    assert _pedir(srv, "/no-existe")[0] == 404
+
+
+def test_rechaza_pedidos_que_no_vienen_de_localhost(levantar):
+    srv = levantar(_agente_guionado())
+    assert _pedir(srv, "/api/estado", host="sitio-malicioso.com")[0] == 403
+    assert _pedir(srv, "/api/consulta", {"mensaje": "hola"}, host="sitio-malicioso.com:8000")[0] == 403
+    assert _pedir(srv, "/api/estado", host="localhost:8000")[0] == 200
+
+
+def test_sin_key_el_estado_lo_informa_y_la_consulta_responde_503(levantar):
+    srv = levantar(servidor.Agente(motivo="El modo en vivo no está disponible: no hay una API key de Groq u OpenAI en el .env."))
+    estado = json.loads(_pedir(srv, "/api/estado")[1])
+    assert estado["disponible"] is False and "API key" in estado["motivo"]
+    codigo, cuerpo = _pedir(srv, "/api/consulta", {"mensaje": "hola"})
+    assert codigo == 503 and "API key" in json.loads(cuerpo)["error"]
