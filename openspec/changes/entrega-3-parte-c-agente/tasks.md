@@ -20,7 +20,7 @@
 
 ## 5. Consola y corrida real
 
-- [ ] 5.1 Agregar el punto de entrada por consola (design D10): lote completo, consulta suelta, `--simulacion`, pausa configurable, impresión de la traza y verificación de lo esperado. Verificar con `python entrega_3/agente.py --simulacion` y un test de la consola
+- [x] 5.1 Agregar el punto de entrada por consola (design D10): lote completo, consulta suelta, `--simulacion`, pausa configurable, impresión de la traza y verificación de lo esperado. Verificar con `python entrega_3/agente.py --simulacion` y un test de la consola
 - [ ] 5.2 Correr `python entrega_3/agente.py` contra Groq y guardar la salida en `entrega_3/evidencia/agente_groq_<fecha>.txt`. Verificar que estén los 6 casos con su traza y registrar cuáles dieron lo esperado y cuáles no, sin modificar el lote
 
 ## 6. Documentación

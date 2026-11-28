@@ -11,6 +11,7 @@ usar según la consulta del paciente, con tres límites que no dependen del mode
 """
 
 import operator
+import sys
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -22,8 +23,12 @@ from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
-import herramientas
-import reglas
+ENTREGA_3 = Path(__file__).resolve().parent
+sys.path.insert(0, str(ENTREGA_3.parent / "entrega_2"))   # el paquete clinica, que usa redactor.py
+sys.path.insert(0, str(ENTREGA_3))
+
+import herramientas  # noqa: E402
+import reglas  # noqa: E402
 from redactor import ACUSE_REVISION, DIAS, PREGUNTAS, _fecha_respaldada, fecha_corta, monto, valores_del_texto
 from reglas import PENDIENTE, REVISION_HUMANA
 
@@ -522,3 +527,104 @@ def desvios(caso: dict, resultado: ResultadoAgente) -> list[str]:
         if texto not in resultado.respuesta:
             problemas.append(f"la respuesta no menciona {texto!r}")
     return problemas
+
+
+# ── Ejecución por consola (design D10) ────────────────────────────────────────
+#   python entrega_3/agente.py                    corre el lote de 6 casos (Groq si hay key; si no, simulación)
+#   python entrega_3/agente.py --simulacion       el lote con las respuestas simuladas, aunque haya key
+#   python entrega_3/agente.py --pausa 0          sin pausa entre llamadas (por defecto, 20 s)
+#   python entrega_3/agente.py "consulta libre"   una consulta suelta contra el modelo real
+
+PAUSA_POR_DEFECTO = 20   # segundos entre llamadas: el límite gratuito de Groq admite ~3 por minuto
+
+
+class ModeloConPausa:
+    """Envuelve el modelo real: espera antes de cada llamada (salvo la primera), con la misma espera que el RAG."""
+
+    def __init__(self, modelo, esperar: Callable):
+        self.modelo, self.esperar = modelo, esperar
+
+    def bind_tools(self, herramientas_, **kwargs):
+        return ModeloConPausa(self.modelo.bind_tools(herramientas_, **kwargs), self.esperar)
+
+    def invoke(self, mensajes, *args, **kwargs):
+        self.esperar()
+        return self.modelo.invoke(mensajes, *args, **kwargs)
+
+
+def imprimir(resultado: ResultadoAgente) -> None:
+    from rag import ocultar_org
+    print(f"   Enviado al modelo: {resultado.texto_enviado}")
+    for p in resultado.traza:
+        if p["tipo"] == "pide":
+            print(f"   🤖 pide {p['herramienta']}({p['argumentos']})")
+        elif p["tipo"] == "interceptada":
+            print(f"   ✋ INTERCEPTADA {p['herramienta']}({p['argumentos']}): no se ejecuta")
+        elif p["tipo"] == "resultado":
+            print(f"   🔎 {p['herramienta']} → {ocultar_org(p['texto'])}")
+        else:
+            print(f"   🤖 responde: {ocultar_org(p['texto'])}")
+    if resultado.detalle:
+        print(f"   · detalle: {ocultar_org(resultado.detalle)}")
+    if resultado.texto_modelo and resultado.texto_modelo != resultado.respuesta:
+        print(f"   · respuesta del modelo descartada: {ocultar_org(resultado.texto_modelo)}")
+    print(f"   ⇒ ESTADO: {resultado.estado} ({resultado.motivo}) · {resultado.iteraciones} llamadas al modelo")
+    print(f"   ⇒ Respuesta al paciente: {resultado.respuesta}")
+
+
+def correr_lote(modelo_de_caso: Callable, rag_de_caso: Callable, descripcion: str) -> int:
+    """Corre los 6 casos y devuelve cuántos dieron lo esperado."""
+    lote = cargar_lote()
+    coinciden = 0
+    for caso in lote:
+        print(f"── {caso['id']} · {caso['caso']} ──")
+        print(f"   Mensaje: {caso['mensaje']}")
+        resultado = ejecutar(caso["mensaje"], modelo_de_caso(caso), rag=rag_de_caso(caso))
+        imprimir(resultado)
+        problemas = desvios(caso, resultado)
+        coinciden += not problemas
+        print(f"   ⇒ {'COINCIDE con lo esperado' if not problemas else 'NO COINCIDE: ' + '; '.join(problemas)}\n")
+    print(f"Resultado: {coinciden}/{len(lote)} casos con lo esperado ({descripcion}).")
+    return coinciden
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    import argparse
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")   # la consola de Windows no siempre usa UTF-8
+    except (AttributeError, ValueError):
+        pass
+    parser = argparse.ArgumentParser(description="Agente LangGraph de la Entrega 3 (Parte C)")
+    parser.add_argument("mensaje", nargs="*", help="consulta suelta (si se omite, corre el lote)")
+    parser.add_argument("--simulacion", action="store_true", help="usar las respuestas simuladas del lote")
+    parser.add_argument("--pausa", type=float, default=PAUSA_POR_DEFECTO, help="segundos entre llamadas al modelo")
+    args = parser.parse_args(argv)
+
+    real = None
+    if not args.simulacion:
+        import rag
+        modelo, origen = rag.crear_modelo()
+        real = (modelo, origen) if not origen.startswith("SIMULACIÓN") else None
+    origen = real[1] if real else "SIMULACIÓN (respuestas predefinidas del lote, sin API)"
+    print(f"Agente · prompt {PROMPT_AGENTE.stem} · máximo {MAX_ITERACIONES} llamadas por consulta · LLM: {origen}\n")
+
+    if args.mensaje:
+        if not real:
+            print("Para una consulta suelta hace falta una API key en el .env (no tiene respuesta simulada).")
+            return 1
+        imprimir(ejecutar(" ".join(args.mensaje), real[0]))
+        return 0
+
+    if real:
+        from workflow import crear_espera, rag_con_pausa
+        esperar = crear_espera(args.pausa)   # una sola espera: cuenta entre casos y entre el agente y el RAG
+        modelo = ModeloConPausa(real[0], esperar)
+        respondedor = rag_con_pausa(esperar)
+        correr_lote(lambda caso: modelo, lambda caso: respondedor, f"pausa de {args.pausa:g} s entre llamadas")
+    else:
+        correr_lote(modelo_simulado, rag_simulado, "simulación")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

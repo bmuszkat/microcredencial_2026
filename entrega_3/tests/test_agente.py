@@ -316,3 +316,37 @@ def test_traza_en_orden_con_la_llamada_interceptada():
     assert (r.estado, r.motivo) == (agente.REVISION_HUMANA, "actuador_interceptado")
     assert r.respuesta == agente.RESPUESTA_INTERCEPTADA and r.iteraciones == 3
     assert r.propuesta["argumentos"]["nueva_fecha_hora"] == "viernes 27/11 09:00"
+
+
+# ── Consola (design D10) ──────────────────────────────────────────────────────
+
+def test_main_en_simulacion_corre_el_lote_e_imprime_la_traza(capsys):
+    assert agente.main(["--simulacion", "--pausa", "0"]) == 0
+    salida = capsys.readouterr().out
+    assert "SIMULACIÓN" in salida
+    assert salida.count("COINCIDE con lo esperado") == 6
+    assert "✋ INTERCEPTADA reprogramar_turno" in salida
+    assert "Resultado: 6/6 casos con lo esperado (simulación)." in salida
+    assert "30.123.456" not in salida.split("Enviado al modelo:")[1].splitlines()[0]   # el modelo ve [DNI]
+
+
+def test_consulta_suelta_sin_modelo_real_no_corre(capsys):
+    assert agente.main(["--simulacion", "¿Hay lugar el viernes?"]) == 1
+    assert "API key" in capsys.readouterr().out
+
+
+def test_correr_lote_informa_los_desvios(capsys):
+    siempre_responde = lambda caso: agente.ModeloGuionado([agente.responde("Hola, ¿en qué te ayudo?")])
+    assert agente.correr_lote(siempre_responde, lambda caso: None, "prueba") == 0
+    salida = capsys.readouterr().out
+    assert "NO COINCIDE: estado COMPLETADO, se esperaba REVISION_HUMANA" in salida
+
+
+def test_modelo_con_pausa_espera_antes_de_cada_llamada():
+    esperas = []
+    modelo = agente.ModeloConPausa(agente.ModeloGuionado([agente.responde("a"), agente.responde("b")]),
+                                   lambda: esperas.append(1))
+    con_herramientas = modelo.bind_tools([])
+    con_herramientas.invoke([])
+    con_herramientas.invoke([])
+    assert len(esperas) == 2   # la espera decide si pausa (crear_espera no pausa la primera vez)
