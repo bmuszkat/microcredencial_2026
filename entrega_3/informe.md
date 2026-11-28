@@ -20,7 +20,7 @@ Mantiene el principio de las entregas anteriores: **"la IA interpreta, la base d
 python entrega_3/workflow.py                   # corre el lote (Groq si hay key; si no, simulación)
 python entrega_3/workflow.py --simulacion      # el lote con las respuestas simuladas, aunque haya key
 python entrega_3/workflow.py "mensaje libre"   # un mensaje suelto contra el LLM real
-python -m pytest entrega_3                     # 483 pruebas, sin API
+python -m pytest entrega_3                     # pruebas automáticas, sin API
 ```
 
 > Esta parte describe el workflow como se entregó en el Hito 1 (prompt v3, 9 casos). En la Parte B la intención `otra` pasó a responderse con el RAG, el prompt de extracción pasó al v4 y el lote creció a 12 casos: el diagrama y las tablas de abajo ya incluyen esa rama, y la corrida nueva está en [B.4](#b4--integración-con-el-workflow).
@@ -485,7 +485,7 @@ La traza termina en el paso 7: no hay paso 10 porque el LLM no se llamó. En B.3
 - En W10 el extractor completó `estudio: "fondo de ojo"` en un `otra`. No afecta: la rama `otra` no usa los campos del JSON, el RAG recibe el texto.
 - En W6 el modelo escribió «dedicándose a consultas de oftalmología general…»: el dato es del documento, la redacción es forzada.
 
-**Pruebas sin API.** `python -m pytest entrega_3` corre **483 pruebas**. Lo nuevo de la integración: `test_prompt_v4.py` (20) controla el v4 contra el contrato, el límite y que el v3 no cambió; `test_workflow.py` (71) usa un RAG falso para los tres resultados, controla que el RAG no recibe el DNI y que un mensaje que no es `otra` no lo crea; `test_lote_workflow.py` (100) controla la estructura de los 12 casos y los motivos esperados.
+**Pruebas sin API.** Al cierre de la Parte B, `python -m pytest entrega_3` corría **483 pruebas**. Lo nuevo de la integración: `test_prompt_v4.py` (20) controla el v4 contra el contrato, el límite y que el v3 no cambió; `test_workflow.py` (71) usa un RAG falso para los tres resultados, controla que el RAG no recibe el DNI y que un mensaje que no es `otra` no lo crea; `test_lote_workflow.py` (100) controla la estructura de los 12 casos y los motivos esperados.
 
 ## Parte C — Agente con LangGraph
 
