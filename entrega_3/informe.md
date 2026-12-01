@@ -8,6 +8,8 @@ Microcredencial #2 — Diseño de Aplicaciones Inteligentes (ORT) · Grupo 1 · 
 | **B — RAG con corpus propio (Clase 5)** | ✅ Corpus, arquitectura y comparación contra Groq (5/5 con lo esperado con RAG), integrado al workflow: 12/12 casos con el estado esperado contra Groq |
 | **C — Agente con LangGraph (Clase 6, Hito 2)** | ✅ Tres herramientas (2 sensores y 1 actuador), grafo con control de riesgo, corrido contra Groq: 6/6 casos con lo esperado, incluido el test C.4 |
 
+> **▶ Demo visual:** con el repo descargado o clonado, abrí [`demo/index.html`](demo/index.html) con doble clic (en GitHub el link muestra el código, no la página). Muestra las tres partes con las corridas reales: el workflow que se detiene en un punto de control, el RAG que deja de inventar y el agente que frena ante el actuador. Con `python entrega_3/demo/servidor.py` (desde la raíz, con la key en el `.env`) se le puede hacer una consulta libre al agente en vivo en `localhost:8000`.
+
 ---
 
 ## Parte A — Workflow encadenado

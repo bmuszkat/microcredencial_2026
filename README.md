@@ -21,7 +21,7 @@ el sistema de turnos.
 |---|---|
 | [Entrega 1](entrega_1/informe.md) | Diagnóstico, ficha de oportunidad y concepto de solución |
 | [Entrega 2](entrega_2/informe.md) | Primer prototipo operativo: prompt versionado, API real y JSON validado ([resultados del lote](entrega_2/resultados_lote.md) · [evaluación sobre 50 mensajes](entrega_2/evaluacion.md)) |
-| [Entrega 3](entrega_3/informe.md) | Workflow encadenado con puntos de control (Parte A, Hito 1: 9/9 casos contra Groq) y RAG con corpus propio integrado al workflow (Parte B: 12/12 casos contra Groq). Agente con LangGraph que elige herramientas y frena antes de modificar la agenda (Parte C, Hito 2: 6/6 casos contra Groq) |
+| [Entrega 3](entrega_3/informe.md) | Workflow encadenado con puntos de control (Parte A, Hito 1: 9/9 casos contra Groq) y RAG con corpus propio integrado al workflow (Parte B: 12/12 casos contra Groq). Agente con LangGraph que elige herramientas y frena antes de modificar la agenda (Parte C, Hito 2: 6/6 casos contra Groq) · [**▶ Demo visual**](entrega_3/demo/index.html) (con el repo descargado, abrir el archivo con doble clic) |
 
 ## Cómo correrlo (Entrega 2)
 
