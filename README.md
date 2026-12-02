@@ -22,6 +22,7 @@ el sistema de turnos.
 | [Entrega 1](entrega_1/informe.md) | Diagnóstico, ficha de oportunidad y concepto de solución |
 | [Entrega 2](entrega_2/informe.md) | Primer prototipo operativo: prompt versionado, API real y JSON validado ([resultados del lote](entrega_2/resultados_lote.md) · [evaluación sobre 50 mensajes](entrega_2/evaluacion.md)) |
 | [Entrega 3](entrega_3/informe.md) | Workflow encadenado con puntos de control (Parte A, Hito 1: 9/9 casos contra Groq) y RAG con corpus propio integrado al workflow (Parte B: 12/12 casos contra Groq). Agente con LangGraph que elige herramientas y frena antes de modificar la agenda (Parte C, Hito 2: 6/6 casos contra Groq) · [**▶ Demo visual**](entrega_3/demo/index.html) (con el repo descargado, abrir el archivo con doble clic) |
+| [Entrega 4](entrega_4/informe.md) | Versión candidata: un único punto de entrada (`entrega_4/main.py`) que extrae una vez con el prompt de la E2 y enruta cada consulta al workflow, al RAG, al agente o a la derivación, con un registro `.jsonl` por interacción (A.1 y C.1: recorrido de demostración 5/5 contra Groq). Matriz de pruebas, guardrails y ficha de riesgos: en curso |
 
 ## Cómo correrlo (Entrega 2)
 
@@ -108,6 +109,25 @@ python entrega_3/rag.py comparar --simulacion            # lo mismo sin llamar a
 
 `preguntar` muestra los documentos recuperados con su similitud, el estado (`respondida`, `sin_informacion`, `no_verificado` o `error`), las citas y la respuesta. Si ningún documento supera el umbral, responde "No tengo información oficial sobre esa consulta." sin llamar al LLM. El RAG usa Groq u OpenAI; sin key (o con `--simulacion`) devuelve el documento recuperado tal cual. El corpus (15 documentos ficticios) está en `entrega_3/corpus/`. `comparar` corre las preguntas de `entrega_3/datos/preguntas_comparacion.json` sin contexto (como el modelo de la Entrega 1) y con RAG, verifica lo esperado con RAG y espera 20 s entre llamadas (`--pausa N`); con `--guardar` deja la salida en `entrega_3/evidencia/`.
 
+## Cómo correrlo (Entrega 4)
+
+Mismo entorno y mismo `.env` que la Entrega 3 (`entrega_4/requirements.txt` incluye las mismas dependencias, sin agregar ninguna). **Requiere Python 3.10 a 3.13.**
+
+```bash
+uv pip install -r entrega_4/requirements.txt  # o: pip install -r entrega_4/requirements.txt
+
+python entrega_4/main.py                     # recorrido de demostración: 5 casos, uno por destino (~3 min con Groq gratis)
+python entrega_4/main.py --simulacion        # el mismo recorrido con respuestas simuladas, sin API (plan B de la demo)
+python entrega_4/main.py "consulta libre"    # una consulta suelta contra el LLM real
+python entrega_4/main.py --interactivo       # una consulta por línea, hasta "salir" o una línea vacía
+python entrega_4/main.py --pausa 5           # menos pausa entre llamadas (por defecto 20 s)
+python -m pytest entrega_4                   # pruebas automáticas (no usan la API)
+```
+
+**Recorrido integrado:** cada consulta se extrae una sola vez con el prompt de la E2 (v4) y una regla en código la manda al workflow (turnos, disponibilidad y resultados), al RAG (preguntas informativas), al agente (preguntas por el cargo de reprogramar o cancelar) o a la derivación (consultas médicas). La salida muestra el destino y la regla que lo eligió, la traza del componente, el estado, la respuesta y los prompts usados. El RAG y el agente necesitan el entorno de la Entrega 3; el agente solo funciona con Groq u OpenAI (con otro proveedor, esa consulta la resuelve el workflow).
+
+**Registro:** cada consulta agrega una línea a `entrega_4/registro/interacciones.jsonl` (no se sube al repo; `--registro RUTA` para otro archivo) con la consulta anonimizada (`[DNI]`), la respuesta, la duración, el destino, el estado, la versión de cada prompt usado, el proveedor y el resultado.
+
 ## Estructura del repo
 
 ```
@@ -162,5 +182,12 @@ python entrega_3/rag.py comparar --simulacion            # lo mismo sin llamar a
 │   ├── datos/                ← padrón, agenda, estudios y política de cargos (ficticios), los lotes del workflow (12 casos) y del agente (6 casos) y las preguntas del RAG
 │   ├── evidencia/            ← corridas reales contra Groq y la calibración del umbral
 │   └── tests/                ← pruebas automáticas sin API (clinica/ se importa desde entrega_2)
+├── entrega_4/
+│   ├── main.py               ← recorrido integrado: enrutador, registro de trazabilidad y consola (A.1 y C.1)
+│   ├── informe.md            ← empaquetado, diagrama del recorrido, regla del enrutador y trazabilidad
+│   ├── requirements.txt      ← las mismas dependencias de la Entrega 3
+│   ├── datos/                ← recorrido_demo.json: un caso por destino con lo esperado y sus respuestas simuladas
+│   ├── registro/             ← interacciones.jsonl (se genera al correr; no se sube)
+│   └── tests/                ← pruebas automáticas sin API (importa entrega_2 y entrega_3 sin modificarlas)
 └── openspec/                 ← specs y cambios (desarrollo guiado por especificaciones)
 ```

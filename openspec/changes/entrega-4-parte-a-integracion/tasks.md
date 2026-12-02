@@ -56,11 +56,11 @@
   - la consulta suelta sin key sale con código 1 y sin traceback.
 
   Verificar con `python entrega_4/main.py --simulacion`.
-- [ ] 5.3 Correr `python entrega_4/main.py` contra Groq (≈4 min) y revisar que los 5 casos den el destino y el estado esperados y que el registro tenga 5 líneas sin DNI. Esta corrida es de verificación, no de evidencia: la salida no se commitea, porque la evidencia de la entrega es la corrida de la matriz del siguiente cambio. Anotar en el PR o en el chat los desvíos que haya, sin tocar el recorrido de demostración.
+- [x] 5.3 Correr `python entrega_4/main.py` contra Groq (≈4 min) y revisar que los 5 casos den el destino y el estado esperados y que el registro tenga 5 líneas sin DNI. Esta corrida es de verificación, no de evidencia: la salida no se commitea, porque la evidencia de la entrega es la corrida de la matriz del siguiente cambio. Anotar en el PR o en el chat los desvíos que haya, sin tocar el recorrido de demostración.
 
 ## 6. Documentación
 
-- [ ] 6.1 Escribir el esqueleto de `entrega_4/informe.md`:
+- [x] 6.1 Escribir el esqueleto de `entrega_4/informe.md`:
   - el empaquetado elegido (un script por consola) y por qué;
   - el diagrama Mermaid del recorrido con los 4 destinos y el registro;
   - la tabla de la regla del enrutador;
@@ -68,11 +68,11 @@
   - las secciones A.2, B y C.2 marcadas como pendientes.
 
   Verificar que el diagrama y la tabla coincidan con el código.
-- [ ] 6.2 Actualizar el `README.md`: la fila de la Entrega 4, la sección "Cómo correrlo (Entrega 4)" con los comandos de D7 y la estructura del repo con `entrega_4/`. Verificar que los comandos corren tal cual desde la raíz.
+- [x] 6.2 Actualizar el `README.md`: la fila de la Entrega 4, la sección "Cómo correrlo (Entrega 4)" con los comandos de D7 y la estructura del repo con `entrega_4/`. Verificar que los comandos corren tal cual desde la raíz.
 
 ## 7. Verificación final
 
-- [ ] 7.1 Correr la suite completa (`python -m pytest` en el `.venv`) y `python entrega_4/main.py --simulacion`. Confirmar con `git diff --stat 4de88e6 -- entrega_1 entrega_2 entrega_3` (el último commit antes de este cambio) que no cambió nada de las entregas anteriores. Buscar keys en el historial (`gsk_`, `sk-`, `AIza`, `sk-ant-`, `org_`) y correr `openspec validate entrega-4-parte-a-integracion --strict`.
+- [x] 7.1 Correr la suite completa (`python -m pytest` en el `.venv`) y `python entrega_4/main.py --simulacion`. Confirmar con `git diff --stat 4de88e6 -- entrega_1 entrega_2 entrega_3` (el último commit antes de este cambio) que no cambió nada de las entregas anteriores. Buscar keys en el historial (`gsk_`, `sk-`, `AIza`, `sk-ant-`, `org_`) y correr `openspec validate entrega-4-parte-a-integracion --strict`.
 
 ## Workflow follow-up
 
