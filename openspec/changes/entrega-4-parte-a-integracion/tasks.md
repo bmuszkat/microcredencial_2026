@@ -12,7 +12,7 @@
 
 ## 2. Enrutador
 
-- [ ] 2.1 Implementar en `entrega_4/main.py` la regla del enrutador (design D2): la función que recibe las intenciones validadas y el texto anonimizado y devuelve el destino y la regla aplicada, con la expresión regular del cargo. Agregar `entrega_4/tests/test_enrutador.py` con:
+- [x] 2.1 Implementar en `entrega_4/main.py` la regla del enrutador (design D2): la función que recibe las intenciones validadas y el texto anonimizado y devuelve el destino y la regla aplicada, con la expresión regular del cargo. Agregar `entrega_4/tests/test_enrutador.py` con:
   - un test por fila de D2;
   - los tres escenarios del agente de la spec `recorrido-integrado`;
   - los bordes de la regex: con y sin tildes, "cuánto sale", "tiene costo" y un mensaje sin pregunta por el cargo.
