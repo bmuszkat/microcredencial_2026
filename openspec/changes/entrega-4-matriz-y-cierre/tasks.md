@@ -10,7 +10,7 @@
   Tests en `entrega_3/tests/test_agente.py` con los dos escenarios nuevos de "Estado y condición de finalización".
 
   Verificar con `python -m pytest entrega_3 entrega_4` y con `python entrega_3/agente.py --simulacion` (6/6).
-- [ ] 1.2 Prefijo del turno mencionado en `identificar_turno` (design D1). Test con el escenario "Turno mencionado con la frase entera": Marta, "el turno de mañana con el Dr. Ruiz" → turno T-002 y $12.000. Agregar también:
+- [x] 1.2 Prefijo del turno mencionado en `identificar_turno` (design D1). Test con el escenario "Turno mencionado con la frase entera": Marta, "el turno de mañana con el Dr. Ruiz" → turno T-002 y $12.000. Agregar también:
   - un test de que "el turno del jueves a las 15" sigue identificando T-001;
   - un test de que "el viernes de mañana" como fecha deseada no cambia.
 

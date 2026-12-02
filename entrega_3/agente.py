@@ -11,6 +11,7 @@ usar según la consulta del paciente, con tres límites que no dependen del mode
 """
 
 import operator
+import re
 import sys
 import time
 from dataclasses import dataclass, field
@@ -82,6 +83,16 @@ def _en_la_fecha(t: dict, fecha: reglas.FechaConvertida) -> bool:
             and (fecha.franja is None or fecha.franja[0] <= t["hora"] < fecha.franja[1]))
 
 
+# "el turno de mañana con el Dr. Ruiz": el modelo a veces pasa la frase entera. Sin el prefijo, la regla de fechas
+# lee "de mañana" como la franja de la mañana y se queda sin día; se saca acá para no cambiar reglas.py (design D1).
+PREFIJO_DEL_TURNO = re.compile(r"^\s*(?:(?:el|mi)\s+)?turno\s+(?:(?:del|de|para\s+el)\s+)?", re.IGNORECASE)
+
+
+def sin_prefijo_del_turno(texto: str) -> str:
+    """Saca el prefijo: "el turno del jueves a las 15" → "jueves a las 15". Sin prefijo, devuelve el texto igual."""
+    return PREFIJO_DEL_TURNO.sub("", texto, count=1)
+
+
 def identificar_turno(ctx: Contexto, turno_mencionado: str, profesional: Optional[str]) -> tuple[Optional[dict], str]:
     """
     El turno al que se refiere el paciente tiene que ser exactamente uno de sus turnos futuros.
@@ -96,7 +107,7 @@ def identificar_turno(ctx: Contexto, turno_mencionado: str, profesional: Optiona
         return None, ("No se pudo identificar al paciente: el DNI no está registrado. "
                       "No sigas con el pedido; una persona del equipo lo va a revisar.")
     ahora = herramientas.ahora(ctx.datos)
-    fecha = reglas.convertir_fecha(turno_mencionado, ahora)
+    fecha = reglas.convertir_fecha(sin_prefijo_del_turno(turno_mencionado), ahora)
     if fecha is None:
         ctx.avisos.add(FECHA_NO_ENTENDIDA)
         return None, f"No se entendió la fecha del turno mencionado ('{turno_mencionado}'). Preguntale qué día es su turno."

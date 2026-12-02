@@ -78,6 +78,36 @@ def test_fecha_del_turno_que_no_se_entiende():
     assert "No se entendió la fecha del turno" in texto
 
 
+def test_turno_mencionado_con_la_frase_entera():
+    # El caso de la demo en vivo de la E3: "de mañana" se leía como la franja y el turno no se encontraba.
+    texto = agente.consultar_agenda_impl(ctx(MARTA), turno_mencionado="el turno de mañana con el Dr. Ruiz",
+                                         profesional="Dr. Ruiz")
+    assert "Turno identificado: miércoles 25/11 09:00 con Dr. Ruiz" in texto
+    assert "$12.000" in texto
+
+
+def test_el_prefijo_no_cambia_un_turno_que_ya_se_identificaba():
+    texto = agente.consultar_agenda_impl(ctx(JUAN), turno_mencionado="el turno del jueves a las 15",
+                                         profesional="Dra. López")
+    assert "Turno identificado: jueves 26/11 15:00 con Dra. López" in texto
+
+
+def test_la_fecha_deseada_de_manana_sigue_siendo_la_franja():
+    texto = agente.consultar_agenda_impl(ctx(), fecha_deseada="el viernes de mañana", profesional="Dra. López")
+    assert "Turnos libres en lo pedido: viernes 27/11 09:00" in texto
+    assert "14:00" not in texto and "16:00" not in texto
+
+
+@pytest.mark.parametrize("texto, esperado", [
+    ("el turno de mañana con el Dr. Ruiz", "mañana con el Dr. Ruiz"),
+    ("Mi turno del jueves a las 15", "jueves a las 15"),
+    ("turno para el viernes", "viernes"),
+    ("el jueves a las 15", "el jueves a las 15"),
+])
+def test_sin_prefijo_del_turno(texto, esperado):
+    assert agente.sin_prefijo_del_turno(texto) == esperado
+
+
 def test_fecha_deseada_que_no_se_entiende():
     texto = agente.consultar_agenda_impl(ctx(), fecha_deseada="cuando puedan")
     assert "No se entendió la fecha pedida" in texto
