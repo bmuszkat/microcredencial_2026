@@ -294,6 +294,29 @@ def test_falta_dni_queda_pendiente_con_la_pregunta_del_modelo():
     assert (r.estado, r.motivo) == (agente.PENDIENTE, "falta_dni") and "DNI" in r.respuesta
 
 
+def test_fecha_del_turno_no_entendida_queda_pendiente_con_la_pregunta_del_modelo():
+    r, _ = ejecutar("Soy Juan, DNI 30.123.456. ¿Me cobran si paso mi turno del 31/02 al viernes?",
+                    [agente.pide(("consultar_agenda", {"turno_mencionado": "31/02"})),
+                     agente.responde("No entendí la fecha de tu turno. ¿Qué día es?")])
+    assert (r.estado, r.motivo) == (agente.PENDIENTE, "fecha_no_entendida")
+    assert r.respuesta == "No entendí la fecha de tu turno. ¿Qué día es?"
+
+
+def test_fecha_deseada_no_entendida_tambien_queda_pendiente():
+    r, _ = ejecutar("¿Hay lugar con la Dra. López cuando puedan?",
+                    [agente.pide(("consultar_agenda", {"fecha_deseada": "cuando puedan"})),
+                     agente.responde("¿Qué día y en qué horario te queda bien?")])
+    assert (r.estado, r.motivo) == (agente.PENDIENTE, "fecha_no_entendida")
+
+
+def test_falta_dni_tiene_prioridad_sobre_la_fecha_no_entendida():
+    r, _ = ejecutar("¿Hay lugar cuando puedan? Y quiero pasar mi turno del jueves",
+                    [agente.pide(("consultar_agenda", {"fecha_deseada": "cuando puedan"}),
+                                 ("consultar_agenda", {"turno_mencionado": "el jueves"})),
+                     agente.responde("¿Me pasás tu DNI y qué día te queda bien?")])
+    assert (r.estado, r.motivo) == (agente.PENDIENTE, "falta_dni")
+
+
 def test_dni_no_registrado_va_a_revision_con_el_acuse():
     r, _ = ejecutar("DNI 40.111.222. ¿Me cobran si cancelo mi turno del jueves?",
                     [agente.pide(("consultar_agenda", {"turno_mencionado": "el jueves"})),

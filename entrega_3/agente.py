@@ -45,6 +45,7 @@ HORIZONTE_DIAS = 30     # hasta dónde se buscan turnos libres sin fecha o como 
 # Avisos que dejan las herramientas para decidir el estado final (design D8)
 FALTA_DNI = "falta_dni"
 DNI_NO_REGISTRADO = "dni_no_registrado"
+FECHA_NO_ENTENDIDA = "fecha_no_entendida"   # el código no adivina una fecha: queda PENDIENTE, como en el workflow
 
 
 # ── Contexto de cada ejecución: lo que el modelo no ve ────────────────────────
@@ -97,6 +98,7 @@ def identificar_turno(ctx: Contexto, turno_mencionado: str, profesional: Optiona
     ahora = herramientas.ahora(ctx.datos)
     fecha = reglas.convertir_fecha(turno_mencionado, ahora)
     if fecha is None:
+        ctx.avisos.add(FECHA_NO_ENTENDIDA)
         return None, f"No se entendió la fecha del turno mencionado ('{turno_mencionado}'). Preguntale qué día es su turno."
 
     candidatos = [t for t in herramientas.turnos_futuros(ctx.dni, ctx.datos)
@@ -129,6 +131,7 @@ def turnos_libres_para(ctx: Contexto, fecha_deseada: Optional[str], profesional:
 
     fecha = reglas.convertir_fecha(fecha_deseada, ahora)
     if fecha is None:
+        ctx.avisos.add(FECHA_NO_ENTENDIDA)
         return f"No se entendió la fecha pedida ('{fecha_deseada}'). Preguntale qué día y en qué horario le queda bien."
     libres = herramientas.turnos_libres(fecha.desde, fecha.hasta, fecha.franja, profesional, ctx.datos)
     if fecha.hora:
@@ -347,6 +350,8 @@ def crear_grafo(modelo, ctx: Contexto, rag: Optional[Callable] = None, pausa: fl
                     "detalle": "valores sin respaldo en las herramientas: " + ", ".join(sin_respaldo)}
         if FALTA_DNI in ctx.avisos:
             return {"estado": PENDIENTE, "motivo": "falta_dni"}
+        if FECHA_NO_ENTENDIDA in ctx.avisos:   # sin identidad la fecha ni se busca: falta_dni va primero
+            return {"estado": PENDIENTE, "motivo": FECHA_NO_ENTENDIDA}
         return {"estado": COMPLETADO, "motivo": "respondida"}
 
     grafo = StateGraph(EstadoAgente)
@@ -461,7 +466,7 @@ def ejecutar(mensaje: str, modelo, datos: Optional[dict] = None, rag: Optional[C
     ultimo = final["messages"][-1]
     texto_modelo = texto_de(ultimo) if isinstance(ultimo, AIMessage) and not ultimo.tool_calls else None
     estado, motivo = final["estado"], final["motivo"]
-    if motivo in ("respondida", "falta_dni"):
+    if motivo in ("respondida", FALTA_DNI, FECHA_NO_ENTENDIDA):   # la respuesta del modelo es la pregunta al paciente
         respuesta = texto_modelo or ""
     elif motivo == "actuador_interceptado":
         respuesta = RESPUESTA_INTERCEPTADA

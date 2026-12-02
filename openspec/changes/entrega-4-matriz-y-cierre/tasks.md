@@ -2,7 +2,7 @@
 
 ## 1. Arreglo heredado del agente (E3)
 
-- [ ] 1.1 Fecha no entendida en `entrega_3/agente.py` (design D1):
+- [x] 1.1 Fecha no entendida en `entrega_3/agente.py` (design D1):
   - el aviso `FECHA_NO_ENTENDIDA` en `identificar_turno` y `turnos_libres_para`;
   - en `nodo_verificar`, el estado `PENDIENTE / fecha_no_entendida` después de `falta_dni`;
   - en `ejecutar`, usar la respuesta del modelo también en ese caso.
