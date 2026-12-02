@@ -1,0 +1,6 @@
+# Dependencias de la Entrega 4: las mismas de la Entrega 3 (base + RAG + LangGraph), sin agregar ninguna.
+# El recorrido integrado (main.py) solo conecta componentes que ya existen.
+# Instalar desde la raíz del repo con: pip install -r entrega_4/requirements.txt
+# Requiere Python 3.10 a 3.13 (el grupo usa 3.12): onnxruntime, que usan ChromaDB y fastembed,
+# no instala en versiones más nuevas.
+-r ../entrega_3/requirements.txt

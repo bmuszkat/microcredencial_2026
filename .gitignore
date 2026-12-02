@@ -8,3 +8,6 @@ venv/
 
 # Índice del RAG (se regenera con: python entrega_3/rag.py indexar)
 entrega_3/indice_chroma/
+
+# Registro de trazabilidad de la Entrega 4 (las corridas de evidencia se copian a entrega_4/evidencia/)
+entrega_4/registro/

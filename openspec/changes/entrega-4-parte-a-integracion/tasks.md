@@ -2,7 +2,7 @@
 
 ## 1. Carpeta de la Entrega 4
 
-- [ ] 1.1 Crear la base de `entrega_4/`:
+- [x] 1.1 Crear la base de `entrega_4/`:
   - `requirements.txt` con `-r ../entrega_3/requirements.txt`, sin dependencias nuevas;
   - `tests/conftest.py`, que agrega `entrega_2/`, `entrega_3/` y `entrega_4/` al path;
   - `main.py` con el docstring del recorrido y los imports de la E2 y la E3;
