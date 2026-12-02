@@ -349,3 +349,25 @@ def atender(mensaje: str, llm: workflow.LLM, modelo_agente=None, rag: Optional[C
     if registro is not None:
         escribir_registro(entrada, registro)
     return resultado, entrada
+
+
+# ── Recorrido de demostración (design D8) ─────────────────────────────────────
+
+RUTA_DEMO = ENTREGA_4 / "datos" / "recorrido_demo.json"
+
+
+def cargar_demo() -> list[dict]:
+    return json.loads(RUTA_DEMO.read_text(encoding="utf-8"))
+
+
+def componentes_simulados(caso: dict) -> tuple[workflow.LLM, object, Callable]:
+    """
+    (llm, modelo del agente, rag) con las respuestas predefinidas del caso, sin API. Usa las mismas simulaciones
+    de la E3: llm_simulado y rag_simulado del workflow, y el ModeloGuionado del agente.
+    """
+    s = caso["simulacion"]
+    llm = workflow.llm_simulado([s["extraccion"], s["redaccion"]])
+    if s["agente"] is None:
+        return llm, None, workflow.rag_simulado(s["rag"])
+    modelo = agente.modelo_simulado({"simulacion": s["agente"]})
+    return llm, modelo, agente.rag_simulado({"simulacion": s["agente"]})
