@@ -19,10 +19,13 @@ La extracción se hace una sola vez por consulta: si el destino es el workflow, 
 el recorrido sigue con el mismo contexto.
 """
 
+import json
 import re
 import sys
+import time
 import unicodedata
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -251,3 +254,98 @@ def procesar_consulta(mensaje: str, llm: workflow.LLM, modelo_agente=None, rag: 
         r = agente.ejecutar(mensaje, modelo_agente, datos=datos, rag=rag)
         return _resultado_del_agente(enrutamiento, ctx, r)
     return _resultado_del_workflow(enrutamiento, continuar_workflow(ctx, llm, rag))
+
+
+# ── Registro de trazabilidad (design D6, consigna C.1) ────────────────────────
+
+RUTA_REGISTRO = ENTREGA_4 / "registro" / "interacciones.jsonl"   # en el .gitignore: no se sube al repo
+RESULTADOS = ("correcto", "parcial", "incorrecto", "sin_evaluar")
+
+
+def ocultar_dni(texto: str, dni: Optional[str]) -> str:
+    """Reemplaza el DNI por [DNI], escrito con o sin puntos o espacios ("30123456", "30.123.456", "30 123 456")."""
+    if not texto or not dni:
+        return texto
+    patron = r"[.\s]?".join(re.escape(d) for d in dni)
+    return re.sub(rf"(?<!\d){patron}(?!\d)", "[DNI]", texto)
+
+
+def limpiar(texto: Optional[str], dni: Optional[str]) -> Optional[str]:
+    """Lo que se guarda en el registro: sin el DNI y sin el id de organización del proveedor."""
+    if texto is None:
+        return None
+    return workflow.ocultar_org(ocultar_dni(texto, dni))
+
+
+def evaluar(resultado: ResultadoRecorrido, esperado: Optional[dict]) -> str:
+    """`correcto` si coinciden el destino y el estado esperados, `incorrecto` si no; sin esperado, `sin_evaluar`."""
+    if not esperado:
+        return "sin_evaluar"
+    ok = resultado.destino == esperado["destino"] and resultado.estado == esperado["estado"]
+    return "correcto" if ok else "incorrecto"
+
+
+def armar_registro(resultado: ResultadoRecorrido, duracion_seg: float, proveedor: str, modelo: Optional[str],
+                   evaluacion: str = "sin_evaluar", id_caso: Optional[str] = None,
+                   fecha_hora: Optional[datetime] = None) -> dict:
+    """Una línea del registro: los campos de la consigna C.1 más el destino, el estado y el motivo."""
+    if evaluacion not in RESULTADOS:
+        raise ValueError(f"resultado desconocido: {evaluacion}")
+    dni = resultado._dni
+    entrada = {
+        "fecha_hora": (fecha_hora or datetime.now()).isoformat(timespec="seconds"),
+        "consulta": limpiar(resultado.texto_enviado, dni),   # el texto que vio el modelo: con [DNI]
+        "respuesta": limpiar(resultado.respuesta, dni),
+        "duracion_seg": round(duracion_seg, 2),
+        "destino": resultado.destino,
+        "estado": resultado.estado,
+        "motivo": limpiar(resultado.motivo, dni),
+        "version_prompt": dict(resultado.prompts),
+        "proveedor": proveedor,
+        "modelo": modelo,
+        "resultado": evaluacion,
+    }
+    if resultado.agente_no_disponible:
+        entrada["agente_no_disponible"] = True
+    if id_caso:
+        entrada["id_caso"] = id_caso
+    return entrada
+
+
+def escribir_registro(entrada: dict, ruta: Path = RUTA_REGISTRO) -> None:
+    """Agrega una línea JSON al registro (crea la carpeta si no existe)."""
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with ruta.open("a", encoding="utf-8") as archivo:
+        archivo.write(json.dumps(entrada, ensure_ascii=False) + "\n")
+
+
+def _falla_inesperada(mensaje: str, error: Exception) -> ResultadoRecorrido:
+    """Si algo no previsto rompe el recorrido, la consulta queda para una persona: el programa no se corta."""
+    anonimo = reglas.anonimizar_dni(mensaje)
+    return ResultadoRecorrido(
+        destino=WORKFLOW, regla="falla inesperada del recorrido", estado=reglas.REVISION_HUMANA,
+        motivo=f"error_inesperado: {type(error).__name__}: {error}", respuesta=redactor.ACUSE_REVISION,
+        origen_respuesta="PLANTILLA", prompts={}, extraccion=None, texto_enviado=anonimo.texto, detalle=None,
+        _dni=anonimo.dni)
+
+
+def atender(mensaje: str, llm: workflow.LLM, modelo_agente=None, rag: Optional[Callable] = None,
+            datos: Optional[dict] = None, *, proveedor: str = "simulacion", modelo: Optional[str] = None,
+            esperado: Optional[dict] = None, id_caso: Optional[str] = None,
+            registro: Optional[Path] = RUTA_REGISTRO) -> tuple[ResultadoRecorrido, dict]:
+    """
+    Procesa una consulta, mide cuánto tardó y deja una línea en el registro, pase lo que pase (spec
+    trazabilidad-interacciones). `esperado` ({"destino", "estado"}) completa el campo `resultado`;
+    `registro=None` no escribe el archivo (solo devuelve la línea).
+    """
+    inicio = time.perf_counter()
+    try:
+        resultado = procesar_consulta(mensaje, llm, modelo_agente, rag=rag, datos=datos)
+    except Exception as e:   # noqa: BLE001 — una falla no prevista no puede quedar sin registrar ni cortar la demo
+        resultado = _falla_inesperada(mensaje, e)
+    duracion = time.perf_counter() - inicio
+    entrada = armar_registro(resultado, duracion, proveedor, modelo, evaluar(resultado, esperado), id_caso)
+    if registro is not None:
+        escribir_registro(entrada, registro)
+    return resultado, entrada

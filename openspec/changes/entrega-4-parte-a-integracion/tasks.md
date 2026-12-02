@@ -38,7 +38,7 @@
 
 ## 4. Trazabilidad
 
-- [ ] 4.1 Implementar el registro `.jsonl` (design D6 y spec `trazabilidad-interacciones`): una línea por consulta con todos los campos, la consulta anonimizada, el DNI reemplazado si aparece en la respuesta, `ocultar_org`, el archivo configurable y la línea escrita también ante una falla. Agregar `entrega_4/tests/test_registro.py` con un test por escenario de la spec. Verificar con `python -m pytest entrega_4`.
+- [x] 4.1 Implementar el registro `.jsonl` (design D6 y spec `trazabilidad-interacciones`): una línea por consulta con todos los campos, la consulta anonimizada, el DNI reemplazado si aparece en la respuesta, `ocultar_org`, el archivo configurable y la línea escrita también ante una falla. Agregar `entrega_4/tests/test_registro.py` con un test por escenario de la spec. Verificar con `python -m pytest entrega_4`.
 
 ## 5. Consola y recorrido de demostración
 
