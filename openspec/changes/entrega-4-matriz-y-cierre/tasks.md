@@ -18,7 +18,7 @@
 
 ## 2. Lote de la matriz
 
-- [ ] 2.1 Escribir `entrega_4/datos/matriz.json` con los 14 casos de design D4: el mensaje, lo esperado y el porqué, copiados tal cual de la tabla. Las respuestas simuladas tienen que ser coherentes con los datos (horarios y montos reales). Verificar con un test de estructura en `entrega_4/tests/test_matriz.py`:
+- [x] 2.1 Escribir `entrega_4/datos/matriz.json` con los 14 casos de design D4: el mensaje, lo esperado y el porqué, copiados tal cual de la tabla. Las respuestas simuladas tienen que ser coherentes con los datos (horarios y montos reales). Verificar con un test de estructura en `entrega_4/tests/test_matriz.py`:
   - los tipos obligatorios están presentes;
   - los ids son únicos;
   - cada caso tiene destinos y estados aceptados;
