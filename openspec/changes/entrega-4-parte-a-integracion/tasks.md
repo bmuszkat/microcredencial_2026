@@ -21,7 +21,7 @@
 
 ## 3. Recorrido integrado
 
-- [ ] 3.1 Implementar el recorrido (design D1, D3 y D5) con los pasos públicos de `entrega_3/workflow.py` y `agente.ejecutar`, sin modificar `entrega_3/`:
+- [x] 3.1 Implementar el recorrido (design D1, D3 y D5) con los pasos públicos de `entrega_3/workflow.py` y `agente.ejecutar`, sin modificar `entrega_3/`:
   - `procesar_consulta(...)` devuelve un `ResultadoRecorrido`;
   - los pasos 0 a 3 una sola vez, el enrutador, y la continuación del workflow o el agente;
   - las versiones de los prompts según el destino.

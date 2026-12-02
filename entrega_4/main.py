@@ -22,9 +22,9 @@ el recorrido sigue con el mismo contexto.
 import re
 import sys
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 ENTREGA_4 = Path(__file__).resolve().parent
 RAIZ = ENTREGA_4.parent
@@ -33,6 +33,8 @@ sys.path.insert(0, str(RAIZ / "entrega_2"))
 sys.path.insert(0, str(RAIZ / "entrega_3"))
 
 import agente  # noqa: E402  (E3-C)
+import herramientas  # noqa: E402  (datos ficticios de la clínica: padrón, agenda, estudios y política)
+import redactor  # noqa: E402  (redacción y guardrail del workflow)
 import reglas  # noqa: E402  (reglas de dominio de la E3: estados y estado global)
 import workflow  # noqa: E402  (E3-A, con la rama "otra" que usa el RAG de la E3-B)
 from clinica.contrato import INTENCIONES_VALIDAS  # noqa: E402  (las intenciones de la Matriz B.4, desde el contrato de la E2)
@@ -89,3 +91,144 @@ def enrutar(intenciones: Optional[list[str]], texto: str) -> Enrutamiento:
     if conjunto <= INTENCIONES_DEL_AGENTE and conjunto & OPERACIONES_CON_CARGO and pregunta_por_el_cargo(texto):
         return Enrutamiento(AGENTE, "pregunta por el cargo de reprogramar o cancelar: cruza agenda y política")
     return Enrutamiento(WORKFLOW, "pedido administrativo")
+
+
+# ── Recorrido integrado (design D1, D3 y D5) ──────────────────────────────────
+
+# Versiones de los prompts vigentes, tomadas de los componentes de la E2 y la E3 (no se duplican acá).
+VERSION_EXTRACCION = workflow.PROMPT_EXTRACCION            # "v4": el prompt de extracción de la E2, evolucionado en la E3
+VERSION_REDACCION = redactor.PROMPT_REDACCION.stem         # "redaccion_v1"
+VERSION_RAG = "rag_v1"                                     # rag.py lo carga por nombre: leer_prompt("rag_v1")
+VERSION_AGENTE = agente.PROMPT_AGENTE.stem                 # "agente_v1"
+
+
+@dataclass
+class ResultadoRecorrido:
+    """Lo que devuelve una consulta, sea cual sea el destino (spec: resultado uniforme)."""
+
+    destino: str                 # workflow | rag | agente | derivacion
+    regla: str                   # por qué el enrutador eligió ese destino
+    estado: str                  # COMPLETADO · PENDIENTE · PENDIENTE_CONFIRMACION · DERIVADO · REVISION_HUMANA
+    motivo: Optional[str]
+    respuesta: str               # lo que recibe el paciente
+    origen_respuesta: str        # LLM · RAG · AGENTE · PLANTILLA
+    prompts: dict[str, str]      # las versiones de los prompts que se usaron: {"extraccion": "v4", ...}
+    extraccion: Optional[dict]   # el JSON validado por el contrato de la E2 (None si se detuvo antes)
+    texto_enviado: str           # el mensaje anonimizado: lo único que sale hacia la API
+    detalle: object              # el resultado del componente: el dict del workflow o el ResultadoAgente
+    agente_no_disponible: bool = False
+    _dni: Optional[str] = field(default=None, repr=False)   # solo para controlar el registro: nunca se muestra
+
+
+def pasos_de_entrada(mensaje: str, llm: workflow.LLM, datos: Optional[dict] = None) -> workflow.Contexto:
+    """Pasos 0 a 3 del workflow: anonimizar, extraer (una sola vez), validar el contrato y enrutar cada intención."""
+    ctx = workflow.Contexto(mensaje=mensaje, datos=datos if datos is not None else herramientas.cargar_datos())
+    ctx = workflow.paso_0_anonimizar(ctx)
+    if ctx.detenido:
+        return ctx
+    ctx, texto = workflow.paso_1_extraer(ctx, llm)
+    if ctx.detenido:
+        return ctx
+    ctx = workflow.paso_2_validar(ctx, texto)
+    if ctx.detenido:
+        return ctx
+    return workflow.paso_3_enrutar(ctx)
+
+
+def continuar_workflow(ctx: workflow.Contexto, llm: workflow.LLM, rag=None) -> dict:
+    """
+    Pasos 4 a 11 sobre el contexto ya extraído: el mismo cuerpo de workflow.procesar() sin volver a extraer
+    (design D1). Devuelve el mismo dict que workflow.procesar(); un test lo compara caso por caso.
+    """
+    if not ctx.detenido:
+        ctx, hace_falta = workflow.paso_4_requiere_identificacion(ctx)
+        if not ctx.detenido and hace_falta:
+            ctx = workflow.paso_5_identificar(ctx)
+    if not ctx.detenido:
+        for intencion in ctx.intenciones:
+            if intencion["estado"] is None and intencion["intencion"] == "otra":
+                workflow.resolver_otra(ctx, intencion, rag)
+            elif intencion["estado"] is None:
+                workflow.resolver_intencion(ctx, intencion)
+
+    estados = [i["estado"] for i in ctx.intenciones]
+    if ctx.detenido:
+        estados.append(ctx.estado_detenido)
+    estado = reglas.estado_global(estados)
+    respuesta = workflow.pasos_de_respuesta(ctx, estado, llm)
+    return {
+        "estado": estado,
+        "respuesta": respuesta,
+        "paso_detenido": ctx.paso_detenido,
+        "motivo_detenido": ctx.motivo_detenido,
+        "paciente": ctx.paciente["nombre"] if ctx.paciente else None,
+        "intenciones": ctx.intenciones,
+        "pendientes": ctx.pendientes,
+        "extraccion": ctx.extraccion,
+        "texto_enviado_al_llm": ctx.texto_para_llm,
+        "traza": ctx.traza,
+        "rag": ctx.rag,
+        "_dni": ctx.dni,
+    }
+
+
+def _prompts_del_workflow(traza: "workflow.Traza") -> dict[str, str]:
+    """Las versiones que usó el workflow, leídas de su traza: solo las de los pasos que llamaron a un LLM."""
+    usados = {(p.numero, p.nombre) for p in traza.pasos}
+    prompts = {}
+    if any(n == 1 for n, _ in usados):
+        prompts["extraccion"] = VERSION_EXTRACCION
+    if (10, "Redactar la respuesta") in usados:
+        prompts["redaccion"] = VERSION_REDACCION
+    if (10, "Responder con los documentos") in usados:
+        prompts["rag"] = VERSION_RAG
+    return prompts
+
+
+def _motivo_del_workflow(r: dict) -> Optional[str]:
+    if r["motivo_detenido"]:
+        return r["motivo_detenido"]
+    motivos = [i["motivo"] for i in r["intenciones"] if i.get("motivo")]
+    return ", ".join(motivos) or None
+
+
+def _resultado_del_workflow(enrutamiento: Enrutamiento, r: dict) -> ResultadoRecorrido:
+    respuesta = r["respuesta"]
+    return ResultadoRecorrido(
+        destino=enrutamiento.destino, regla=enrutamiento.regla, estado=r["estado"], motivo=_motivo_del_workflow(r),
+        respuesta=respuesta.texto, origen_respuesta=respuesta.origen, prompts=_prompts_del_workflow(r["traza"]),
+        extraccion=r["extraccion"], texto_enviado=r["texto_enviado_al_llm"] or "", detalle=r, _dni=r["_dni"])
+
+
+def _resultado_del_agente(enrutamiento: Enrutamiento, ctx: workflow.Contexto,
+                          r: "agente.ResultadoAgente") -> ResultadoRecorrido:
+    prompts = {"extraccion": VERSION_EXTRACCION, "agente": VERSION_AGENTE}
+    if any(p.get("herramienta") == "buscar_informacion_clinica" for p in r.traza):
+        prompts["rag"] = VERSION_RAG
+    origen = "AGENTE" if r.motivo in ("respondida", "falta_dni") else "PLANTILLA"
+    return ResultadoRecorrido(
+        destino=enrutamiento.destino, regla=enrutamiento.regla, estado=r.estado, motivo=r.motivo,
+        respuesta=r.respuesta, origen_respuesta=origen, prompts=prompts, extraccion=ctx.extraccion,
+        texto_enviado=r.texto_enviado, detalle=r, _dni=ctx.dni)
+
+
+def procesar_consulta(mensaje: str, llm: workflow.LLM, modelo_agente=None, rag: Optional[Callable] = None,
+                      datos: Optional[dict] = None) -> ResultadoRecorrido:
+    """
+    Recorre una consulta de punta a punta. Nunca rompe el programa.
+
+    - `llm` (system, usuario) → texto: extrae (una vez por consulta) y redacta en el workflow.
+    - `modelo_agente`: el chat model con herramientas del agente (E3-C).
+    - `rag` pregunta → resultado del RAG: lo usan la rama "otra" del workflow y la herramienta del agente.
+      Si no se pasa, el workflow crea el RAG real la primera vez que hace falta.
+    """
+    datos = datos if datos is not None else herramientas.cargar_datos()
+    ctx = pasos_de_entrada(mensaje, llm, datos)
+    intenciones = None if ctx.detenido else [i["intencion"] for i in ctx.intenciones]
+    enrutamiento = enrutar(intenciones, ctx.texto_para_llm or "")
+
+    if enrutamiento.destino == AGENTE:
+        # El agente anonimiza por su cuenta (la misma regla del paso 0) y el modelo vuelve a recibir [DNI].
+        r = agente.ejecutar(mensaje, modelo_agente, datos=datos, rag=rag)
+        return _resultado_del_agente(enrutamiento, ctx, r)
+    return _resultado_del_workflow(enrutamiento, continuar_workflow(ctx, llm, rag))
