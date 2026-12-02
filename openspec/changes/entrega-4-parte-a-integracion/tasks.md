@@ -43,7 +43,7 @@
 ## 5. Consola y recorrido de demostración
 
 - [x] 5.1 Escribir `entrega_4/datos/recorrido_demo.json` con los 5 casos de design D8. Cada caso lleva el mensaje, el destino y el estado esperados y las respuestas simuladas, tomadas de las evidencias y lotes de la E3. Agregar un test de estructura. Verificar con `python -m pytest entrega_4` y **con tu revisión antes del commit**.
-- [ ] 5.2 Implementar la consola (design D7):
+- [x] 5.2 Implementar la consola (design D7):
   - el recorrido de demostración, que compara cada caso con lo esperado y registra `correcto` o `incorrecto`;
   - la consulta suelta;
   - `--interactivo`, `--simulacion`, `--pausa` y `--registro`;

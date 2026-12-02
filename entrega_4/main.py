@@ -371,3 +371,147 @@ def componentes_simulados(caso: dict) -> tuple[workflow.LLM, object, Callable]:
         return llm, None, workflow.rag_simulado(s["rag"])
     modelo = agente.modelo_simulado({"simulacion": s["agente"]})
     return llm, modelo, agente.rag_simulado({"simulacion": s["agente"]})
+
+
+# ── Consola (design D7) ───────────────────────────────────────────────────────
+#   python entrega_4/main.py                     recorrido de demostración (Groq si hay key; si no, simulación)
+#   python entrega_4/main.py --simulacion        el recorrido con respuestas simuladas, aunque haya key
+#   python entrega_4/main.py "consulta libre"    una consulta suelta contra el LLM real
+#   python entrega_4/main.py --interactivo       una consulta por línea, hasta "salir" o una línea vacía
+#          --pausa N                             segundos entre llamadas (por defecto 20, como la E3)
+#          --registro RUTA                       otro archivo de registro
+
+PAUSA_POR_DEFECTO = workflow.PAUSA_POR_DEFECTO   # 20 s: el límite gratuito de Groq admite ~3 llamadas por minuto
+ETIQUETA = {WORKFLOW: "Workflow E3-A", RAG: "RAG E3-B", AGENTE: "Agente E3-C", DERIVACION: "Derivación a una persona"}
+
+
+@dataclass
+class Componentes:
+    """Lo que necesita una consulta real: el LLM de extracción y redacción, el modelo del agente y el RAG."""
+
+    llm: workflow.LLM
+    modelo_agente: object
+    rag: Optional[Callable]
+    proveedor: str
+    modelo: Optional[str]
+    descripcion: str
+
+
+def componentes_reales(pausa: float) -> Optional[Componentes]:
+    """Los componentes con el proveedor del .env, con una sola pausa compartida. None si no hay key."""
+    real = workflow.llm_real()
+    if real is None:
+        return None
+    from clinica.config import detectar_proveedor, modelo_de
+    proveedor = detectar_proveedor()[0]
+    esperar = workflow.crear_espera(pausa)   # una sola espera: cuenta entre extracción, redacción, RAG y agente
+    modelo_agente, origen_agente = modelo_del_agente()
+    if modelo_agente is not None:
+        modelo_agente = agente.ModeloConPausa(modelo_agente, esperar)
+    descripcion = real[1] + ("" if modelo_agente is not None else f" · agente no disponible: {origen_agente}")
+    return Componentes(workflow.llm_con_pausa(real[0], pausa, esperar), modelo_agente, workflow.rag_con_pausa(esperar),
+                       proveedor, modelo_de(proveedor), descripcion)
+
+
+def imprimir(resultado: ResultadoRecorrido) -> None:
+    print(f"   ⇢ Destino: {ETIQUETA[resultado.destino]} ({resultado.regla})")
+    if isinstance(resultado.detalle, agente.ResultadoAgente):
+        agente.imprimir(resultado.detalle)
+    elif isinstance(resultado.detalle, dict):
+        workflow.imprimir(resultado.detalle)
+    else:
+        print(f"   ⇒ ESTADO: {resultado.estado} ({workflow.ocultar_org(resultado.motivo or '')})")
+        print(f"   ⇒ Respuesta al paciente: {resultado.respuesta}")
+    prompts = ", ".join(f"{k} {v}" for k, v in resultado.prompts.items()) or "ninguno (no se llamó a un LLM)"
+    print(f"   · Prompts usados: {prompts}")
+
+
+def correr_demo(componentes: Optional[Componentes], registro: Optional[Path]) -> int:
+    """El recorrido de demostración: cada caso con su destino y estado esperados. Devuelve cuántos coinciden."""
+    demo = cargar_demo()
+    coinciden = 0
+    for caso in demo:
+        print(f"── {caso['id']} · {caso['caso']} ──")
+        print(f"   Consulta: {caso['mensaje']}")
+        if componentes is None:
+            llm, modelo_agente, rag = componentes_simulados(caso)
+            proveedor, modelo = "simulacion", None
+        else:
+            c = componentes
+            llm, modelo_agente, rag, proveedor, modelo = c.llm, c.modelo_agente, c.rag, c.proveedor, c.modelo
+        resultado, entrada = atender(caso["mensaje"], llm, modelo_agente, rag, proveedor=proveedor, modelo=modelo,
+                                     esperado=caso["esperado"], id_caso=caso["id"], registro=registro)
+        imprimir(resultado)
+        ok = entrada["resultado"] == "correcto"
+        coinciden += ok
+        esperado = caso["esperado"]
+        veredicto = "COINCIDE con lo esperado" if ok else \
+            f"NO COINCIDE (esperado: {esperado['destino']} · {esperado['estado']})"
+        print(f"   ⇒ {veredicto} · {entrada['duracion_seg']:.1f} s\n")
+    print(f"Resultado: {coinciden}/{len(demo)} casos con el destino y el estado esperados.")
+    if registro is not None:
+        print(f"Registro: {len(demo)} líneas agregadas a {registro}")
+    return coinciden
+
+
+def atender_y_mostrar(mensaje: str, c: Componentes, registro: Optional[Path]) -> ResultadoRecorrido:
+    resultado, entrada = atender(mensaje, c.llm, c.modelo_agente, c.rag, proveedor=c.proveedor, modelo=c.modelo,
+                                 registro=registro)
+    imprimir(resultado)
+    print(f"   · {entrada['duracion_seg']:.1f} s · registrado como {entrada['resultado']}\n")
+    return resultado
+
+
+def modo_interactivo(c: Componentes, registro: Optional[Path], leer: Callable[[str], str] = input) -> int:
+    """Una consulta por línea, hasta "salir" o una línea vacía. Devuelve cuántas se atendieron."""
+    print('Escribí la consulta del paciente ("salir" o Enter vacío para terminar).\n')
+    atendidas = 0
+    while True:
+        try:
+            linea = leer("Paciente> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if not linea or linea.lower() == "salir":
+            break
+        atender_y_mostrar(linea, c, registro)
+        atendidas += 1
+    print(f"Fin: {atendidas} consultas atendidas.")
+    return atendidas
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    import argparse
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")   # la consola de Windows no siempre usa UTF-8
+    except (AttributeError, ValueError):
+        pass
+    parser = argparse.ArgumentParser(description="Entrega 4: recorrido integrado del asistente de la clínica")
+    parser.add_argument("mensaje", nargs="*", help="consulta suelta (si se omite, corre el recorrido de demostración)")
+    parser.add_argument("--simulacion", action="store_true", help="usar las respuestas simuladas, aunque haya key")
+    parser.add_argument("--interactivo", action="store_true", help="una consulta por línea, para la demo en vivo")
+    parser.add_argument("--pausa", type=float, default=PAUSA_POR_DEFECTO, help="segundos entre llamadas al LLM")
+    parser.add_argument("--registro", type=Path, default=RUTA_REGISTRO, help="archivo .jsonl del registro")
+    args = parser.parse_args(argv)
+
+    componentes = None if args.simulacion else componentes_reales(args.pausa)
+    origen = componentes.descripcion if componentes else "SIMULACIÓN (respuestas predefinidas, sin API)"
+    print(f"Recorrido integrado · extracción {VERSION_EXTRACCION} · redacción {VERSION_REDACCION} · RAG {VERSION_RAG}"
+          f" · agente {VERSION_AGENTE} · LLM: {origen}\n")
+
+    if args.mensaje or args.interactivo:
+        if componentes is None:
+            print("Para una consulta nueva hace falta una API key en el .env (no tiene respuesta simulada). "
+                  "Sin key, corré el recorrido de demostración: python entrega_4/main.py --simulacion")
+            return 1
+        if args.interactivo:
+            modo_interactivo(componentes, args.registro)
+        else:
+            atender_y_mostrar(" ".join(args.mensaje), componentes, args.registro)
+        return 0
+
+    correr_demo(componentes, args.registro)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
