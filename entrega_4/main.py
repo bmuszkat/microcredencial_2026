@@ -120,6 +120,18 @@ class ResultadoRecorrido:
     _dni: Optional[str] = field(default=None, repr=False)   # solo para controlar el registro: nunca se muestra
 
 
+def modelo_del_agente():
+    """
+    (modelo con herramientas, descripción) para el agente, o (None, motivo) si no se puede armar.
+    El agente de la E3 usa el ChatOpenAI de rag.crear_modelo(), que solo sirve para Groq u OpenAI (design D4).
+    """
+    import rag   # import acá: arma el cliente de LangChain solo cuando hace falta
+    modelo, origen = rag.crear_modelo()
+    if origen.startswith("SIMULACIÓN"):
+        return None, origen
+    return modelo, origen
+
+
 def pasos_de_entrada(mensaje: str, llm: workflow.LLM, datos: Optional[dict] = None) -> workflow.Contexto:
     """Pasos 0 a 3 del workflow: anonimizar, extraer (una sola vez), validar el contrato y enrutar cada intención."""
     ctx = workflow.Contexto(mensaje=mensaje, datos=datos if datos is not None else herramientas.cargar_datos())
@@ -227,6 +239,13 @@ def procesar_consulta(mensaje: str, llm: workflow.LLM, modelo_agente=None, rag: 
     intenciones = None if ctx.detenido else [i["intencion"] for i in ctx.intenciones]
     enrutamiento = enrutar(intenciones, ctx.texto_para_llm or "")
 
+    if enrutamiento.destino == AGENTE and modelo_agente is None:
+        # Sin un modelo con herramientas (el .env tiene Anthropic o Gemini, o no hay key) lo resuelve el workflow,
+        # que también informa el cargo calculado por código y nunca escribe en la agenda (design D4).
+        respaldo = Enrutamiento(WORKFLOW, f"{enrutamiento.regla} · agente no disponible: lo resuelve el workflow")
+        resultado = _resultado_del_workflow(respaldo, continuar_workflow(ctx, llm, rag))
+        resultado.agente_no_disponible = True
+        return resultado
     if enrutamiento.destino == AGENTE:
         # El agente anonimiza por su cuenta (la misma regla del paso 0) y el modelo vuelve a recibir [DNI].
         r = agente.ejecutar(mensaje, modelo_agente, datos=datos, rag=rag)

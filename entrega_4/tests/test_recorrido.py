@@ -219,3 +219,38 @@ def test_las_versiones_salen_de_los_componentes():
     assert main.VERSION_AGENTE == "agente_v1"
     assert (w.ENTREGA_3 / "prompts" / f"{main.VERSION_RAG}.txt").exists()
     assert (w.ENTREGA_3 / "prompts" / f"{main.VERSION_REDACCION}.txt").exists()
+
+
+# ── Agente no disponible (design D4) ──────────────────────────────────────────
+
+def test_sin_modelo_del_agente_lo_resuelve_el_workflow(datos):
+    llm = LLMGrabador([EXTRACCION_A1])
+    r = procesar_consulta(LOTE_AGENTE["A1"]["mensaje"], llm, None, rag=no_se_llama, datos=datos)
+    assert r.destino == WORKFLOW
+    assert r.agente_no_disponible
+    assert "agente no disponible" in r.regla
+    assert r.estado == w.PENDIENTE_CONFIRMACION   # el workflow tampoco reprograma: espera la confirmación
+    assert llm.extracciones == 1                  # el workflow sigue con la misma extracción
+    assert "agente" not in r.prompts
+
+
+def test_con_modelo_del_agente_no_se_marca_como_no_disponible(datos):
+    r, _, _ = correr_a1(datos)
+    assert not r.agente_no_disponible
+
+
+@pytest.mark.parametrize("proveedor", [("anthropic", "clave-de-prueba"), ("gemini", "clave-de-prueba"), None])
+def test_el_agente_no_esta_disponible_sin_groq_ni_openai(proveedor, monkeypatch):
+    import rag
+    monkeypatch.setattr(rag, "detectar_proveedor", lambda: proveedor)
+    modelo, origen = main.modelo_del_agente()
+    assert modelo is None
+    assert origen.startswith("SIMULACIÓN")
+
+
+def test_con_groq_el_agente_tiene_modelo(monkeypatch):
+    import rag
+    monkeypatch.setattr(rag, "detectar_proveedor", lambda: ("groq", "clave-de-prueba"))
+    modelo, origen = main.modelo_del_agente()
+    assert modelo is not None
+    assert "groq" in origen.lower()

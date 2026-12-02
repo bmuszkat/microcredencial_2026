@@ -34,7 +34,7 @@
   - la falla de la API en el agente da `REVISION_HUMANA`.
 
   Verificar con `python -m pytest entrega_4` y con que `python -m pytest entrega_3` siga en verde.
-- [ ] 3.2 Implementar el agente no disponible (design D4): con un proveedor que no es Groq ni OpenAI, el destino `agente` se resuelve por el workflow con `agente_no_disponible`. Test con el proveedor simulado. Verificar con `python -m pytest entrega_4`.
+- [x] 3.2 Implementar el agente no disponible (design D4): con un proveedor que no es Groq ni OpenAI, el destino `agente` se resuelve por el workflow con `agente_no_disponible`. Test con el proveedor simulado. Verificar con `python -m pytest entrega_4`.
 
 ## 4. Trazabilidad
 
