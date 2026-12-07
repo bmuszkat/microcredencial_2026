@@ -2,7 +2,7 @@
 Entrega 4, Parte A.1: recorrido integrado de punta a punta (Clase 7).
 
 Un único punto de entrada para el asistente de la Clínica Oftalmológica Visión Sur. Conecta las piezas de
-las entregas anteriores sin modificarlas (design D1):
+las entregas anteriores reusando sus funciones públicas (design D1):
 
     consulta del paciente
       → pasos 0 a 3 del workflow (E3-A): anonimizar el DNI, extraer con el prompt de la E2 (v4),

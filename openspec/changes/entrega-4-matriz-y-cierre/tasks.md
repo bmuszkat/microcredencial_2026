@@ -87,7 +87,7 @@
   - la respuesta preparada para "¿cuál es el riesgo más importante?".
   
   Verificar que cada caso citado exista en la matriz y que la probabilidad y el impacto usen el criterio de la Matriz B.4 de la E1.
-- [ ] 5.3 Actualizar el estado general en `entrega_4/informe.md` (tabla de partes, límites y próximos pasos para la Clase 8) y el `README.md` (fila de la E4, comandos de `matriz.py` y estructura). Verificar que los comandos del README corran como están escritos (`--simulacion`) y que el total de pruebas citado coincida con `pytest`.
+- [x] 5.3 Actualizar el estado general en `entrega_4/informe.md` (tabla de partes, límites y próximos pasos para la Clase 8) y el `README.md` (fila de la E4, comandos de `matriz.py` y estructura). Verificar que los comandos del README corran como están escritos (`--simulacion`) y que el total de pruebas citado coincida con `pytest`.
 
 ## 6. Verificación final
 
