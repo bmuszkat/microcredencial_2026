@@ -2,7 +2,7 @@
 
 ## 1. Datos de la presentación
 
-- [ ] 1.1 Crear `entrega_4/presentacion/generar.py` con los parsers de design D3:
+- [x] 1.1 Crear `entrega_4/presentacion/generar.py` con los parsers de design D3:
   - `parsear_trazas` del `.txt` de la matriz;
   - `filas_de_la_matriz`, con `matriz.evaluar_caso`;
   - `parsear_ficha`;
