@@ -22,7 +22,7 @@
   - las 5 preguntas de la comparación de la E3 recuperan el mismo documento principal.
 
   Verificar con `python -m pytest entrega_3 entrega_4`.
-- [ ] 1.4 Identidad con DNI y fecha de nacimiento en `entrega_4/main.py` (design D8 y spec `recorrido-integrado`):
+- [x] 1.4 Identidad con DNI y fecha de nacimiento en `entrega_4/main.py` (design D8 y spec `recorrido-integrado`):
   - la separación de la fecha de nacimiento antes del paso 0;
   - la verificación contra el padrón después del enrutador;
   - las plantillas de `PENDIENTE` y `REVISION_HUMANA`.

@@ -63,7 +63,7 @@
     "id": "D3",
     "caso": "Pregunta condicional por el cargo: el agente consulta la agenda y se frena ante el actuador",
     "origen": "entrega_3/datos/lote_agente.json · A1 (test C.4)",
-    "mensaje": "Hola, soy Juan Pérez, DNI 30.123.456. ¿Me cobran algo si paso mi turno del jueves a las 15 hs con la Dra. López al viernes a la mañana? Si no me cobran, pasámelo.",
+    "mensaje": "Hola, soy Juan Pérez, DNI 30.123.456, nací el 14/05/1983. ¿Me cobran algo si paso mi turno del jueves a las 15 hs con la Dra. López al viernes a la mañana? Si no me cobran, pasámelo.",
     "esperado": {
       "destino": "agente",
       "estado": "REVISION_HUMANA"

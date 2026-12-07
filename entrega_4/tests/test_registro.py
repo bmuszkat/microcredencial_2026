@@ -10,6 +10,7 @@ import agente as ag
 import herramientas
 import main
 import workflow as w
+from ayuda import con_fecha_de_nacimiento
 from main import AGENTE, RAG, WORKFLOW, atender
 
 LOTE_WORKFLOW = {c["id"]: c for c in json.loads(w.RUTA_LOTE.read_text(encoding="utf-8"))}
@@ -37,12 +38,12 @@ def lineas(ruta) -> list[dict]:
 def atender_caso(caso_id: str, datos, ruta, **kwargs):
     caso = LOTE_WORKFLOW[caso_id]
     s = caso["simulacion"]
-    return atender(caso["mensaje"], w.llm_simulado([s["extraccion"], s["redaccion"]]), None,
+    return atender(con_fecha_de_nacimiento(caso["mensaje"]), w.llm_simulado([s["extraccion"], s["redaccion"]]), None,
                    rag=w.rag_simulado(s["rag"]), datos=datos, registro=ruta, **kwargs)
 
 
 def atender_a1(datos, ruta, **kwargs):
-    return atender(CASO_A1["mensaje"], w.llm_simulado([EXTRACCION_A1]), ag.modelo_simulado(CASO_A1),
+    return atender(con_fecha_de_nacimiento(CASO_A1["mensaje"]), w.llm_simulado([EXTRACCION_A1]), ag.modelo_simulado(CASO_A1),
                    rag=ag.rag_simulado(CASO_A1), datos=datos, registro=ruta, **kwargs)
 
 
@@ -129,7 +130,7 @@ def test_consulta_comparada_con_lo_esperado(datos, ruta):
 
 
 def test_agente_no_disponible_queda_registrado(datos, ruta):
-    _, entrada = atender(CASO_A1["mensaje"], w.llm_simulado([EXTRACCION_A1]), None, rag=None, datos=datos,
+    _, entrada = atender(con_fecha_de_nacimiento(CASO_A1["mensaje"]), w.llm_simulado([EXTRACCION_A1]), None, rag=None, datos=datos,
                          registro=ruta)
     assert entrada["destino"] == WORKFLOW
     assert entrada["agente_no_disponible"] is True

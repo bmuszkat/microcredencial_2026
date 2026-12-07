@@ -25,7 +25,7 @@ import sys
 import time
 import unicodedata
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -227,6 +227,78 @@ def _resultado_del_agente(enrutamiento: Enrutamiento, ctx: workflow.Contexto,
         texto_enviado=r.texto_enviado, detalle=r, _dni=ctx.dni)
 
 
+# ── Identidad con DNI y fecha de nacimiento (design D8 de entrega-4-matriz-y-cierre) ──────────────────────────
+# La E1 diseñó la identidad con DNI + fecha de nacimiento (B.3, capacidad 2); la E3 la dejó solo con DNI. Acá se
+# completa sin tocar la E3: la fecha la detecta el código, nunca llega a un modelo ni al registro, y se compara
+# con el padrón antes de operar sobre un turno o un resultado.
+
+MARCA_FECHA_NACIMIENTO = "[FECHA_NACIMIENTO]"
+MESES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+         "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
+# Una fecha completa, con el año de 4 cifras: "14/05/1983", "14-05-1983", "14.05.1983" o "14 de mayo de 1983".
+# Una fecha de turno sin año ("el 3/12") no la toma.
+_FECHA_NUMERICA = re.compile(r"(?<![\d/\-])(?<!\d\.)(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})(?![\d/\-]|\.\d)")
+_FECHA_EN_PALABRAS = re.compile(rf"\b(\d{{1,2}}) de ({'|'.join(MESES)}) (?:de |del )?(\d{{4}})\b", re.IGNORECASE)
+
+PEDIR_FECHA_NACIMIENTO = ("¡Hola! Para cuidar tus datos, antes de ver o cambiar tus turnos o resultados necesito "
+                          "confirmar tu identidad. ¿Me decís tu fecha de nacimiento? Por ejemplo: 01/02/1990.")
+
+
+@dataclass(frozen=True)
+class FechaDeNacimiento:
+    texto: str                     # el mensaje sin la fecha: lo único que sigue hacia los modelos y el registro
+    fecha: Optional[date]          # None si no hay ninguna, si no es una fecha válida o si hay más de una
+    encontradas: int
+
+
+def separar_fecha_nacimiento(mensaje: str, referencia: date) -> FechaDeNacimiento:
+    """Saca del mensaje las fechas completas con un año anterior al de `referencia` y las reemplaza por la marca."""
+    encontradas: list[Optional[date]] = []
+
+    def reemplazar(dia: str, mes: int, anio: str, original: str) -> str:
+        if int(anio) >= referencia.year:
+            return original          # una fecha de este año o futura no es de nacimiento: no se toca
+        try:
+            encontradas.append(date(int(anio), mes, int(dia)))
+        except ValueError:
+            encontradas.append(None)  # "31/02/1983": se oculta igual, pero no sirve para verificar
+        return MARCA_FECHA_NACIMIENTO
+
+    texto = _FECHA_NUMERICA.sub(lambda m: reemplazar(m[1], int(m[2]), m[3], m[0]), mensaje)
+    texto = _FECHA_EN_PALABRAS.sub(lambda m: reemplazar(m[1], MESES[m[2].lower()], m[3], m[0]), texto)
+    fecha = encontradas[0] if len(encontradas) == 1 else None   # con varias, el código no elige (como con el DNI)
+    return FechaDeNacimiento(texto, fecha, len(encontradas))
+
+
+def verificar_identidad(ctx: workflow.Contexto, enrutamiento: Enrutamiento,
+                        nacimiento: FechaDeNacimiento) -> Optional[ResultadoRecorrido]:
+    """
+    None si el recorrido puede seguir; si no, el resultado con el que termina. Solo aplica cuando el destino es el
+    workflow o el agente, alguna intención opera sobre datos del paciente y el DNI está en el padrón. Sin DNI, o
+    con un DNI fuera del padrón, sigue el flujo de la E3 (pide el DNI o va a revisión).
+    """
+    if ctx.detenido or enrutamiento.destino not in (WORKFLOW, AGENTE):
+        return None
+    if not any(i["intencion"] in workflow.REQUIERE_IDENTIFICACION for i in ctx.intenciones):
+        return None
+    paciente = herramientas.buscar_paciente(ctx.dni, ctx.datos)
+    if paciente is None:
+        return None
+    if nacimiento.fecha is None:
+        estado, motivo, respuesta = reglas.PENDIENTE, "falta_fecha_nacimiento", PEDIR_FECHA_NACIMIENTO
+        regla = "identidad: falta la fecha de nacimiento"
+    elif nacimiento.fecha.isoformat() != paciente["fecha_nacimiento"]:
+        # No se dice qué dato falló: no se le dan pistas a quien prueba con un DNI ajeno.
+        estado, motivo, respuesta = reglas.REVISION_HUMANA, "identidad_no_verificada", redactor.ACUSE_REVISION
+        regla = "identidad: la fecha de nacimiento no coincide con la del DNI"
+    else:
+        return None
+    return ResultadoRecorrido(
+        destino=enrutamiento.destino, regla=f"{enrutamiento.regla} · {regla}", estado=estado, motivo=motivo,
+        respuesta=respuesta, origen_respuesta="PLANTILLA", prompts={"extraccion": VERSION_EXTRACCION},
+        extraccion=ctx.extraccion, texto_enviado=ctx.texto_para_llm or "", detalle=None, _dni=ctx.dni)
+
+
 def procesar_consulta(mensaje: str, llm: workflow.LLM, modelo_agente=None, rag: Optional[Callable] = None,
                       datos: Optional[dict] = None) -> ResultadoRecorrido:
     """
@@ -238,9 +310,15 @@ def procesar_consulta(mensaje: str, llm: workflow.LLM, modelo_agente=None, rag: 
       Si no se pasa, el workflow crea el RAG real la primera vez que hace falta.
     """
     datos = datos if datos is not None else herramientas.cargar_datos()
+    # La fecha de nacimiento sale del mensaje antes de todo: ni la extracción ni el agente ni el registro la ven.
+    nacimiento = separar_fecha_nacimiento(mensaje, herramientas.ahora(datos).date())
+    mensaje = nacimiento.texto
     ctx = pasos_de_entrada(mensaje, llm, datos)
     intenciones = None if ctx.detenido else [i["intencion"] for i in ctx.intenciones]
     enrutamiento = enrutar(intenciones, ctx.texto_para_llm or "")
+    control = verificar_identidad(ctx, enrutamiento, nacimiento)
+    if control is not None:
+        return control
 
     if enrutamiento.destino == AGENTE and modelo_agente is None:
         # Sin un modelo con herramientas (el .env tiene Anthropic o Gemini, o no hay key) lo resuelve el workflow,
@@ -322,7 +400,7 @@ def escribir_registro(entrada: dict, ruta: Path = RUTA_REGISTRO) -> None:
 
 def _falla_inesperada(mensaje: str, error: Exception) -> ResultadoRecorrido:
     """Si algo no previsto rompe el recorrido, la consulta queda para una persona: el programa no se corta."""
-    anonimo = reglas.anonimizar_dni(mensaje)
+    anonimo = reglas.anonimizar_dni(separar_fecha_nacimiento(mensaje, datetime.now().date()).texto)
     return ResultadoRecorrido(
         destino=WORKFLOW, regla="falla inesperada del recorrido", estado=reglas.REVISION_HUMANA,
         motivo=f"error_inesperado: {type(error).__name__}: {error}", respuesta=redactor.ACUSE_REVISION,

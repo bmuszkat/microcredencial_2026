@@ -9,6 +9,7 @@ import herramientas
 import main
 import workflow as w
 from main import AGENTE, DERIVACION, RAG, WORKFLOW, procesar_consulta
+from ayuda import con_fecha_de_nacimiento, sin_fecha_de_nacimiento
 from reglas import DERIVADO, PENDIENTE, REVISION_HUMANA
 
 LOTE_WORKFLOW = json.loads(w.RUTA_LOTE.read_text(encoding="utf-8"))
@@ -57,14 +58,16 @@ class ModeloQueNoSeLlama:
 def correr_caso_del_workflow(caso: dict, datos: dict):
     s = caso["simulacion"]
     llm = LLMGrabador([s["extraccion"], s["redaccion"]])
-    return procesar_consulta(caso["mensaje"], llm, ModeloQueNoSeLlama(), rag=w.rag_simulado(s["rag"]), datos=datos), llm
+    mensaje = con_fecha_de_nacimiento(caso["mensaje"])   # identidad con DNI y fecha (design D8)
+    return procesar_consulta(mensaje, llm, ModeloQueNoSeLlama(), rag=w.rag_simulado(s["rag"]), datos=datos), llm
 
 
 def correr_a1(datos: dict, modelo=None):
     llm = LLMGrabador([EXTRACCION_A1])
     caso = LOTE_AGENTE["A1"]
     modelo = modelo or ag.modelo_simulado(caso)
-    return procesar_consulta(caso["mensaje"], llm, modelo, rag=ag.rag_simulado(caso), datos=datos), llm, modelo
+    return procesar_consulta(con_fecha_de_nacimiento(caso["mensaje"]), llm, modelo, rag=ag.rag_simulado(caso),
+                             datos=datos), llm, modelo
 
 
 # ── Equivalencia con workflow.procesar() en los 12 casos de la E3 (design D1) ──
@@ -72,7 +75,8 @@ def correr_a1(datos: dict, modelo=None):
 @pytest.mark.parametrize("caso", LOTE_WORKFLOW, ids=[c["id"] for c in LOTE_WORKFLOW])
 def test_el_recorrido_da_lo_mismo_que_el_workflow_de_la_e3(caso, datos):
     s = caso["simulacion"]
-    esperado = w.procesar(caso["mensaje"], w.llm_simulado([s["extraccion"], s["redaccion"]]), datos,
+    # El workflow de la E3 recibe lo mismo que ve el recorrido: el mensaje con la fecha de nacimiento ya reemplazada.
+    esperado = w.procesar(sin_fecha_de_nacimiento(con_fecha_de_nacimiento(caso["mensaje"])), w.llm_simulado([s["extraccion"], s["redaccion"]]), datos,
                           rag=w.rag_simulado(s["rag"]))
     r, _ = correr_caso_del_workflow(caso, datos)
 
@@ -225,7 +229,7 @@ def test_las_versiones_salen_de_los_componentes():
 
 def test_sin_modelo_del_agente_lo_resuelve_el_workflow(datos):
     llm = LLMGrabador([EXTRACCION_A1])
-    r = procesar_consulta(LOTE_AGENTE["A1"]["mensaje"], llm, None, rag=no_se_llama, datos=datos)
+    r = procesar_consulta(con_fecha_de_nacimiento(LOTE_AGENTE["A1"]["mensaje"]), llm, None, rag=no_se_llama, datos=datos)
     assert r.destino == WORKFLOW
     assert r.agente_no_disponible
     assert "agente no disponible" in r.regla
