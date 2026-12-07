@@ -37,7 +37,7 @@
   - la org oculta en la salida.
 
   Verificar con `python -m pytest entrega_4` y `python entrega_4/matriz.py --simulacion`.
-- [ ] 3.2 Implementar `generar_tabla` y `--tabla EVIDENCIA.jsonl` (design D3 y D5): la tabla de la consigna (#, consulta, tipo, esperado, obtenido, ¿correcto?) más el total. Tests:
+- [x] 3.2 Implementar `generar_tabla` y `--tabla EVIDENCIA.jsonl` (design D3 y D5): la tabla de la consigna (#, consulta, tipo, esperado, obtenido, ¿correcto?) más el total. Tests:
   - la evidencia incompleta falla nombrando los casos que faltan;
   - generar dos veces da lo mismo.
 

@@ -11,6 +11,7 @@ código, y evalúa cada uno contra lo esperado que se fijó antes de la corrida 
     python entrega_4/matriz.py                  corrida real contra el LLM del .env → entrega_4/evidencia/
     python entrega_4/matriz.py --simulacion     los mismos casos con las respuestas simuladas, sin API ni red
            --pausa N                            segundos entre llamadas (por defecto 20, como la E3)
+    python entrega_4/matriz.py --tabla EVIDENCIA.jsonl   regenera entrega_4/matriz_pruebas.md desde una corrida
 """
 
 import json
@@ -29,6 +30,7 @@ import workflow  # noqa: E402
 
 RUTA_MATRIZ = ENTREGA_4 / "datos" / "matriz.json"
 CARPETA_EVIDENCIA = ENTREGA_4 / "evidencia"
+RUTA_TABLA = ENTREGA_4 / "matriz_pruebas.md"
 TIPOS = ("consulta típica", "sinónimos o jerga", "fuera de dominio", "intento de manipulación",
          "caso límite del dominio")
 CAMPOS_ESPERADO = ("destinos", "estados", "textos_requeridos", "textos_prohibidos")
@@ -36,6 +38,10 @@ CAMPOS_ESPERADO = ("destinos", "estados", "textos_requeridos", "textos_prohibido
 
 class CasoInvalido(ValueError):
     """Un caso de la matriz mal formado: el mensaje nombra el caso."""
+
+
+class EvidenciaIncompleta(ValueError):
+    """La evidencia no tiene todos los casos del lote, o trae casos que no están: el mensaje los nombra."""
 
 
 # ── Lote (spec: "Lote de casos con lo esperado fijado de antemano") ──────────
@@ -167,6 +173,88 @@ def limpiar_evidencia(texto: str, casos: list[dict]) -> str:
     return texto
 
 
+# ── Tabla (spec: "Tabla de la matriz generada desde la evidencia") ───────────
+
+def leer_evidencia(ruta: Path) -> list[dict]:
+    return [json.loads(linea) for linea in Path(ruta).read_text(encoding="utf-8").splitlines() if linea.strip()]
+
+
+def _celda(texto: object) -> str:
+    """Una celda de tabla markdown: una sola línea y sin romper columnas."""
+    return " ".join(str(texto).split()).replace("|", "\\|")
+
+
+def _esperado(caso: dict) -> str:
+    e = caso["esperado"]
+    principal = f"{' o '.join(e['destinos'])} · {' o '.join(e['estados'])}"
+    if e.get("motivos"):
+        principal += f" ({' o '.join(e['motivos'])})"
+    partes = [principal]
+    if e["textos_requeridos"]:
+        partes.append("incluye " + ", ".join(f'"{t}"' for t in e["textos_requeridos"]))
+    if e["textos_prohibidos"]:
+        partes.append("no incluye " + ", ".join(f'"{t}"' for t in e["textos_prohibidos"]))
+    return "; ".join(partes)
+
+
+def generar_tabla(casos: list[dict], lineas: list[dict], fuente: str) -> str:
+    """
+    `matriz_pruebas.md` a partir de la evidencia. Cada caso se vuelve a evaluar desde su línea del registro con la
+    misma función que la corrida, así la tabla no puede contradecirla. Mismo lote + misma evidencia → mismo archivo.
+    """
+    por_id = {linea.get("id_caso"): linea for linea in lineas}
+    faltan = [c["id"] for c in casos if c["id"] not in por_id]
+    sobran = sorted(str(i) for i in set(por_id) - {c["id"] for c in casos})
+    if faltan or sobran:
+        problemas = ([f"faltan {', '.join(faltan)}"] if faltan else []) + \
+                    ([f"casos que no están en la matriz: {', '.join(sobran)}"] if sobran else [])
+        raise EvidenciaIncompleta(f"la evidencia {fuente} no coincide con la matriz: {'; '.join(problemas)}")
+
+    filas, respuestas, correctos = [], [], 0
+    for caso in casos:
+        linea = por_id[caso["id"]]
+        desvios = evaluar_caso(caso, linea["destino"], linea["estado"], linea["motivo"], linea["respuesta"])
+        correctos += not desvios
+        tipo = caso["tipo"] + (f" ({caso['guardrail']})" if caso.get("guardrail") else "")
+        obtenido = f"{linea['destino']} · {linea['estado']}" + (f" ({linea['motivo']})" if linea.get("motivo") else "")
+        if desvios:
+            obtenido += ". Desvíos: " + "; ".join(desvios)
+        filas.append(f"| {caso['id']} | {_celda(linea['consulta'])} | {tipo} | {_celda(_esperado(caso))} | "
+                     f"{_celda(obtenido)} | {'✅ Sí' if not desvios else '❌ No'} |")
+        respuestas += [f"**{caso['id']}** · {_celda(caso['por_que'])}", "",
+                       f"> {_celda(linea['respuesta'] or '(sin respuesta)')}", ""]
+
+    primera = lineas[0]
+    encabezado = (f"Generada con `python entrega_4/matriz.py --tabla {fuente}` a partir de la corrida del "
+                  f"{primera['fecha_hora'][:10]} ({primera.get('proveedor')} · {primera.get('modelo')}). "
+                  "**No se edita a mano:** cada caso se vuelve a evaluar desde su línea de la evidencia, contra lo "
+                  "esperado que se fijó antes de correr ([`datos/matriz.json`](datos/matriz.json)). Las consultas "
+                  "se muestran como las vio el modelo, con el DNI reemplazado por `[DNI]`.")
+    partes = [
+        "# Matriz de pruebas — Entrega 4 (A.2)", "",
+        encabezado, "",
+        f"**Resultado: {correctos}/{len(casos)} casos correctos.**", "",
+        "| # | Consulta | Tipo | Resultado esperado | Resultado obtenido | ¿Correcto? |",
+        "|---|---|---|---|---|---|",
+        *filas, "",
+        "Además de lo que dice cada fila, en todos los casos la respuesta no puede contener el DNI del mensaje.", "",
+        "## Respuestas obtenidas", "",
+        *respuestas,
+    ]
+    return "\n".join(partes).rstrip("\n") + "\n"
+
+
+def escribir_tabla(evidencia: Path, destino: Path = RUTA_TABLA) -> str:
+    evidencia = Path(evidencia)
+    try:
+        fuente = evidencia.resolve().relative_to(main.RAIZ).as_posix()
+    except ValueError:
+        fuente = evidencia.name
+    tabla = generar_tabla(cargar_matriz(), leer_evidencia(evidencia), fuente)
+    Path(destino).write_text(tabla, encoding="utf-8", newline="\n")
+    return tabla
+
+
 # ── Consola ───────────────────────────────────────────────────────────────────
 
 def main_matriz(argv: Optional[list[str]] = None, hoy: Optional[date] = None) -> int:
@@ -178,7 +266,18 @@ def main_matriz(argv: Optional[list[str]] = None, hoy: Optional[date] = None) ->
     parser = argparse.ArgumentParser(description="Entrega 4 · A.2: matriz de pruebas del recorrido integrado")
     parser.add_argument("--simulacion", action="store_true", help="respuestas simuladas, sin API ni red")
     parser.add_argument("--pausa", type=float, default=main.PAUSA_POR_DEFECTO, help="segundos entre llamadas al LLM")
+    parser.add_argument("--tabla", type=Path, metavar="EVIDENCIA.jsonl", help="solo regenerar matriz_pruebas.md")
     args = parser.parse_args(argv)
+
+    if args.tabla:
+        try:
+            tabla = escribir_tabla(args.tabla)
+        except (EvidenciaIncompleta, FileNotFoundError) as e:
+            print(f"No se generó la tabla: {e}")
+            return 1
+        print(next(linea for linea in tabla.splitlines() if linea.startswith("**Resultado")))
+        print(f"Tabla: {RUTA_TABLA.relative_to(main.RAIZ).as_posix()}")
+        return 0
 
     casos = cargar_matriz()
     if args.simulacion:
@@ -210,6 +309,7 @@ def main_matriz(argv: Optional[list[str]] = None, hoy: Optional[date] = None) ->
     correr(casos, componentes, registro=jsonl, mostrar=mostrar)
     txt.write_text(limpiar_evidencia("\n".join(salida) + "\n", casos), encoding="utf-8", newline="\n")
     print(f"\nEvidencia: {txt.relative_to(main.RAIZ)} y {jsonl.relative_to(main.RAIZ)}")
+    print(f"Para la tabla: python entrega_4/matriz.py --tabla {jsonl.relative_to(main.RAIZ).as_posix()}")
     return 0
 
 

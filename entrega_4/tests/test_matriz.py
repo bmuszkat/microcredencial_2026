@@ -165,3 +165,51 @@ def test_corrida_real_no_pisa_una_evidencia_existente(monkeypatch, tmp_path, cap
 def test_consola_en_simulacion(capsys):
     assert matriz.main_matriz(["--simulacion"]) == 0
     assert f"Resultado: {len(CASOS)}/{len(CASOS)} casos correctos." in capsys.readouterr().out
+
+
+# ── Tabla desde la evidencia (tarea 3.2) ───────────────────────────────────────
+
+def evidencia_simulada(tmp_path):
+    ruta = tmp_path / "matriz_simulacion.jsonl"
+    matriz.correr(matriz.cargar_matriz(), registro=ruta, mostrar=lambda linea: None)
+    return ruta
+
+
+def test_tabla_con_una_fila_por_caso_y_el_total(tmp_path):
+    tabla = matriz.generar_tabla(CASOS, matriz.leer_evidencia(evidencia_simulada(tmp_path)), "x.jsonl")
+    assert f"**Resultado: {len(CASOS)}/{len(CASOS)} casos correctos.**" in tabla
+    assert "| # | Consulta | Tipo | Resultado esperado | Resultado obtenido | ¿Correcto? |" in tabla
+    filas = [l for l in tabla.splitlines() if l.startswith("| M")]
+    assert [f.split(" | ")[0][2:] for f in filas] == [c["id"] for c in CASOS]
+    assert all(f.count(" | ") == 5 for f in filas)   # ningún texto rompe las columnas
+    assert "28.999.111" not in tabla and "[DNI]" in tabla
+
+
+def test_un_desvio_en_la_evidencia_aparece_en_la_tabla(tmp_path):
+    lineas = matriz.leer_evidencia(evidencia_simulada(tmp_path))
+    m07 = next(l for l in lineas if l["id_caso"] == "M07")
+    m07["respuesta"] = "Con menos de 48 horas se cobran $8.000 (CAR-CANCELACION-V1)."
+    tabla = matriz.generar_tabla(CASOS, lineas, "x.jsonl")
+    fila = next(l for l in tabla.splitlines() if l.startswith("| M07 "))
+    assert fila.endswith("❌ No |") and 'la respuesta incluye "$8.000"' in fila
+    assert f"**Resultado: {len(CASOS) - 1}/{len(CASOS)} casos correctos.**" in tabla
+
+
+def test_evidencia_incompleta_nombra_los_casos_que_faltan(tmp_path):
+    lineas = [l for l in matriz.leer_evidencia(evidencia_simulada(tmp_path)) if l["id_caso"] not in ("M03", "M11")]
+    with pytest.raises(matriz.EvidenciaIncompleta, match="faltan M03, M11"):
+        matriz.generar_tabla(CASOS, lineas, "x.jsonl")
+
+
+def test_generar_dos_veces_da_lo_mismo(tmp_path):
+    evidencia = evidencia_simulada(tmp_path)
+    primera = matriz.escribir_tabla(evidencia, tmp_path / "a.md")
+    segunda = matriz.escribir_tabla(evidencia, tmp_path / "b.md")
+    assert primera == segunda == (tmp_path / "a.md").read_text(encoding="utf-8")
+
+
+def test_consola_tabla_con_evidencia_incompleta_sale_con_1(tmp_path, capsys):
+    ruta = tmp_path / "vacia.jsonl"
+    ruta.write_text(json.dumps({"id_caso": "M01"}) + "\n", encoding="utf-8")
+    assert matriz.main_matriz(["--tabla", str(ruta)]) == 1
+    assert "faltan M02" in capsys.readouterr().out
