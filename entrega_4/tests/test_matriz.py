@@ -215,3 +215,26 @@ def test_consola_tabla_con_evidencia_incompleta_sale_con_1(tmp_path, capsys):
     ruta.write_text(json.dumps({"id_caso": "M01"}) + "\n", encoding="utf-8")
     assert matriz.main_matriz(["--tabla", str(ruta)]) == 1
     assert "faltan M02" in capsys.readouterr().out
+
+
+# ── La tabla del repositorio está al día con la evidencia publicada (tarea 4.1) ──
+
+EVIDENCIA = Path(__file__).resolve().parents[1] / "evidencia" / "matriz_groq_2026-12-07.jsonl"
+
+
+def test_la_tabla_del_repo_coincide_con_la_evidencia():
+    generada = matriz.generar_tabla(matriz.cargar_matriz(), matriz.leer_evidencia(EVIDENCIA),
+                                    "entrega_4/evidencia/matriz_groq_2026-12-07.jsonl")
+    en_el_repo = matriz.RUTA_TABLA.read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert generada == en_el_repo
+
+
+def test_la_evidencia_real_no_tiene_datos_sensibles():
+    texto = EVIDENCIA.read_text(encoding="utf-8") + EVIDENCIA.with_suffix(".txt").read_text(encoding="utf-8")
+    assert re.search(r"org_(?!\[OCULTO\])[A-Za-z0-9]", texto) is None
+    assert re.search(r"gsk_|sk-ant-|AIza", texto) is None
+    for caso in CASOS:
+        dni = matriz.dni_del_mensaje(caso["mensaje"])
+        if dni:
+            assert main.ocultar_dni(texto, dni) == texto, caso["id"]
+    assert all(f not in texto for f in ("30/11/1981", "14/05/1983", "02/09/1976"))

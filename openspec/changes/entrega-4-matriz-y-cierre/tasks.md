@@ -64,7 +64,7 @@
 
 ## 4. Corrida real y evidencia
 
-- [ ] 4.1 Correr `python entrega_4/matriz.py` contra Groq (unos 20 minutos), sin cambiar nada de lo esperado. Guardar `entrega_4/evidencia/matriz_groq_<fecha>.txt` y `.jsonl`, y generar `entrega_4/matriz_pruebas.md`. Sumar el test de que la tabla del repo coincide con la evidencia.
+- [x] 4.1 Correr `python entrega_4/matriz.py` contra Groq (unos 20 minutos), sin cambiar nada de lo esperado. Guardar `entrega_4/evidencia/matriz_groq_<fecha>.txt` y `.jsonl`, y generar `entrega_4/matriz_pruebas.md`. Sumar el test de que la tabla del repo coincide con la evidencia.
 
   Antes del commit, verificar:
   - que no haya `gsk_`, `sk-`, `AIza`, `sk-ant-`, `org_` sin ocultar ni DNI en los archivos;
