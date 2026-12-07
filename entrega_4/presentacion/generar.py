@@ -279,7 +279,7 @@ def entregas_anteriores() -> dict:
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     d = modulo.armar_datos()
-    return {clave: {k: d[clave][k] for k in ("archivo", "fecha", "modelo", "resultado") if k in d[clave]}
+    return {clave: {k: d[clave][k] for k in ("archivo", "fecha", "modelo", "prompt", "resultado") if k in d[clave]}
             for clave in ("entrega_2", "workflow", "comparacion", "agente")}
 
 

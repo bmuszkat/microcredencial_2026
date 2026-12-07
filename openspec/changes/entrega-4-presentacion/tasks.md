@@ -18,7 +18,7 @@
 
 ## 2. La página
 
-- [ ] 2.1 Escribir `entrega_4/presentacion/plantilla.html` (design D2, D4 y D6):
+- [x] 2.1 Escribir `entrega_4/presentacion/plantilla.html` (design D2, D4 y D6):
   - las 11 diapositivas por bloque;
   - la navegación con teclado y botones;
   - el reloj de 15 minutos;

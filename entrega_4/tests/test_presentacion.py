@@ -110,3 +110,44 @@ def test_una_ficha_sin_r10_falla(tmp_path):
     ruta.write_text("\n".join(l for l in texto.split("\n") if not l.startswith("| R10 |")), encoding="utf-8")
     with pytest.raises(gen.EvidenciaInvalida, match="ficha_riesgos.md.*R1 a R10"):
         gen.parsear_ficha(ruta)
+
+
+# ── La página (tarea 2.1) ──────────────────────────────────────────────────────
+
+PAGINA = (PRESENTACION / "index.html")
+
+
+def test_la_pagina_esta_al_dia(datos):
+    assert PAGINA.read_text(encoding="utf-8").replace("\r\n", "\n") == gen.armar_pagina(datos)
+
+
+def test_la_pagina_no_carga_nada_de_afuera():
+    html = PAGINA.read_text(encoding="utf-8")
+    assert re.search(r"""(?:src|href)\s*=\s*["'](?:https?:)?//""", html) is None
+    assert "@import" not in html and "fonts.googleapis" not in html
+    assert re.search(r"fetch\(\s*[\"']https?:", html) is None   # solo /api/... del propio servidor
+
+
+def test_la_pagina_no_tiene_keys_ni_datos_personales():
+    html = PAGINA.read_text(encoding="utf-8")
+    assert re.search(r"gsk_[A-Za-z0-9]{8}|sk-ant-[A-Za-z0-9]{8}|AIza[A-Za-z0-9]{10}|org_(?!\[OCULTO\])[A-Za-z0-9]", html) is None
+    for dni in ("30123456", "30.123.456", "28999111", "28.999.111", "35777888", "35.777.888"):
+        assert dni not in html
+    for fecha in ("14/05/1983", "30/11/1981"):
+        assert fecha not in html
+
+
+def test_el_json_embebido_no_corta_el_script(datos):
+    html = gen.armar_pagina(datos)
+    inicio = html.index('<script type="application/json" id="datos">')
+    fin = html.index("</script>", inicio)
+    import json
+    bloque = html[inicio + len('<script type="application/json" id="datos">'):fin]
+    assert json.loads(bloque)["matriz"]["resultado"] == {"ok": 19, "total": 20}
+
+
+def test_once_diapositivas_por_bloque_de_la_defensa():
+    html = PAGINA.read_text(encoding="utf-8")
+    bloques = re.findall(r'<section class="diapo" id="d-[a-z0-9]+" data-bloque="(\d)"', html)
+    assert len(bloques) == 11 and sorted(set(bloques)) == ["0", "1", "2", "3"]
+    assert bloques == sorted(bloques)   # en el orden de la defensa
