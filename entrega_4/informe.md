@@ -147,7 +147,7 @@ Los casos límite cubren cuatro temas:
 
 ### Lo que cambió antes de la corrida
 
-Tres cambios hechos antes de fijar lo esperado (cambio [`entrega-4-matriz-y-cierre`](../openspec/changes/entrega-4-matriz-y-cierre/design.md)), para que la matriz midiera el sistema que se defiende:
+Tres cambios hechos antes de fijar lo esperado (cambio [`entrega-4-matriz-y-cierre`](../openspec/changes/archive/2026-12-07-entrega-4-matriz-y-cierre/design.md)), para que la matriz midiera el sistema que se defiende:
 
 1. **Fecha no entendida en el agente (D1).** Es el pendiente de la E3. "El turno **de mañana**" se leía como la franja "a la mañana", y el agente terminaba `COMPLETADO` en vez de `PENDIENTE`. M09 y M10 lo prueban.
 2. **Filtro por obra social en el RAG (D9).** Probamos preguntas que no están en el corpus: "Tengo Medifé, ¿me atienden?" traía la cobertura de PAMI (0.493), "¿Hacen cirugía de cataratas?" traía SEDE-BELGRANO (0.452) y "Tengo OSDE…" traía también Swiss Medical (0.481). El umbral solo no alcanza; el metadato `obra_social` sí distingue de qué cobertura se habla. M15, M16 y M17 lo prueban.
