@@ -151,3 +151,128 @@ def test_once_diapositivas_por_bloque_de_la_defensa():
     bloques = re.findall(r'<section class="diapo" id="d-[a-z0-9]+" data-bloque="(\d)"', html)
     assert len(bloques) == 11 and sorted(set(bloques)) == ["0", "1", "2", "3"]
     assert bloques == sorted(bloques)   # en el orden de la defensa
+
+
+# ── Servidor del modo en vivo (tarea 3.1) ──────────────────────────────────────
+
+import http.client  # noqa: E402
+import json  # noqa: E402
+import threading  # noqa: E402
+
+srv = cargar("servidor_presentacion", "servidor.py")
+import herramientas  # noqa: E402
+import main  # noqa: E402
+import workflow as w  # noqa: E402
+
+KEY_FALSA = "gsk_" + "A1b2C3d4E5f6G7h8I9j0"
+
+
+def atender_simulado(respuesta_extra: str = ""):
+    """El recorrido real con el LLM simulado (W8 de la E3: Marta pide pasar su turno de mañana)."""
+    caso = next(c for c in json.loads(w.RUTA_LOTE.read_text(encoding="utf-8")) if c["id"] == "W8")
+    s = caso["simulacion"]
+
+    def atender(mensaje):
+        resultado, entrada = main.atender(mensaje, w.llm_simulado([s["extraccion"], s["redaccion"]]), None, rag=None,
+                                          registro=None)
+        if respuesta_extra:   # simula un texto que se filtró hasta la respuesta
+            resultado.respuesta += respuesta_extra
+            entrada["respuesta"] = (entrada["respuesta"] or "") + respuesta_extra
+        return resultado, entrada
+    return atender
+
+
+@pytest.fixture
+def servidor():
+    creados = []
+
+    def levantar(recorrido):
+        s = srv.crear_servidor(recorrido, puerto=0)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        creados.append(s)
+        return s.server_address[1]
+    yield levantar
+    for s in creados:
+        s.shutdown()
+        s.server_close()
+
+
+def pedir(puerto, metodo, ruta, cuerpo=None, tipo="application/json", host=None):
+    c = http.client.HTTPConnection("127.0.0.1", puerto, timeout=10)
+    datos = cuerpo if isinstance(cuerpo, (bytes, type(None))) else json.dumps(cuerpo).encode("utf-8")
+    encabezados = {"Content-Type": tipo, "Host": host or f"localhost:{puerto}"}
+    c.request(metodo, ruta, body=datos, headers=encabezados)
+    r = c.getresponse()
+    texto = r.read().decode("utf-8")
+    c.close()
+    return r.status, texto
+
+
+MENSAJE_MARTA = "Hola, soy Marta Gómez, DNI 25.678.901, nací el 02/09/1976. " \
+                "Mañana a las 9 tengo turno con el Dr. Ruiz y no llego, ¿me lo pasan al lunes?"
+
+
+def test_consulta_en_vivo_devuelve_el_caso_completo(servidor):
+    puerto = servidor(srv.Recorrido(atender=atender_simulado(), origen="simulado"))
+    estado, texto = pedir(puerto, "POST", "/api/consulta", {"consulta": MENSAJE_MARTA})
+    assert estado == 200
+    caso = json.loads(texto)
+    assert set(caso) >= {"consulta", "destino", "regla", "pasos", "estado", "respuesta", "prompts", "duracion_seg"}
+    assert caso["destino"] == "workflow" and caso["estado"] == "PENDIENTE_CONFIRMACION" and caso["pasos"]
+    assert "[DNI]" in caso["consulta"] and main.MARCA_FECHA_NACIMIENTO in caso["consulta"]
+
+
+def test_la_respuesta_no_tiene_key_org_dni_ni_fecha(servidor, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", KEY_FALSA)
+    filtrado = f" {KEY_FALSA} org_01abcXYZ DNI 25.678.901 y 25678901, nacida el 02/09/1976"
+    puerto = servidor(srv.Recorrido(atender=atender_simulado(filtrado), origen="simulado"))
+    _, texto = pedir(puerto, "POST", "/api/consulta", {"consulta": MENSAJE_MARTA})
+    for prohibido in (KEY_FALSA, "org_01abcXYZ", "25.678.901", "25678901", "02/09/1976"):
+        assert prohibido not in texto
+    assert "org_[OCULTO]" in texto
+
+
+def test_estado_con_y_sin_modo_en_vivo(servidor):
+    con = servidor(srv.Recorrido(atender=atender_simulado(), origen="groq (x)"))
+    sin = servidor(srv.Recorrido(motivo="No hay una API key en el .env: queda la demo grabada."))
+    assert json.loads(pedir(con, "GET", "/api/estado")[1]) == {"vivo": True, "origen": "groq (x)", "motivo": None}
+    estado = json.loads(pedir(sin, "GET", "/api/estado")[1])
+    assert estado["vivo"] is False and "demo grabada" in estado["motivo"]
+    assert pedir(sin, "POST", "/api/consulta", {"consulta": "hola"})[0] == 503
+
+
+@pytest.mark.parametrize("cuerpo, tipo, host, codigo", [
+    ({"consulta": "hola"}, "application/json", "evil.example:8000", 403),
+    ({"consulta": "hola"}, "text/plain", None, 415),
+    (b"x" * 20_000, "application/json", None, 413),
+    ({"consulta": "   "}, "application/json", None, 400),
+    ({"consulta": "a" * 1001}, "application/json", None, 400),
+    (b"{no es json", "application/json", None, 400),
+])
+def test_pedidos_rechazados_sin_correr_el_recorrido(servidor, cuerpo, tipo, host, codigo):
+    def no_se_llama(_):
+        raise AssertionError("el recorrido no tenía que correr")
+    puerto = servidor(srv.Recorrido(atender=no_se_llama, origen="simulado"))
+    assert pedir(puerto, "POST", "/api/consulta", cuerpo, tipo, host)[0] == codigo
+
+
+def test_sirve_la_pagina_y_nada_mas(servidor):
+    puerto = servidor(srv.Recorrido(motivo="sin key"))
+    estado, texto = pedir(puerto, "GET", "/")
+    assert estado == 200 and "<title>Visión Sur · Defensa</title>" in texto
+    assert pedir(puerto, "GET", "/.env")[0] == 404
+    assert pedir(puerto, "GET", "/", host="otro.sitio")[0] == 403
+
+
+def test_escucha_solo_en_la_propia_compu():
+    assert srv.HOST == "127.0.0.1"
+    s = srv.crear_servidor(srv.Recorrido(), puerto=0)
+    try:
+        assert s.server_address[0] == "127.0.0.1"
+    finally:
+        s.server_close()
+
+
+def test_las_fechas_de_nacimiento_se_detectan_como_en_el_recorrido():
+    assert srv.fechas_de_nacimiento("nací el 02/09/1976 y el turno es el 3/12") == ["02/09/1976"]
+    assert srv.fechas_de_nacimiento("nací el 2 de septiembre de 1976") == ["2 de septiembre de 1976"]

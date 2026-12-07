@@ -40,7 +40,7 @@
 
 ## 3. Modo en vivo
 
-- [ ] 3.1 Escribir `entrega_4/presentacion/servidor.py` (design D5) y conectar el cuadro en vivo de la diapositiva 5 con `/api/estado` y `/api/consulta`. Tests con un `atender` simulado:
+- [x] 3.1 Escribir `entrega_4/presentacion/servidor.py` (design D5) y conectar el cuadro en vivo de la diapositiva 5 con `/api/estado` y `/api/consulta`. Tests con un `atender` simulado:
   - la respuesta tiene destino, regla, estado, respuesta, prompts y pasos;
   - se ocultan una key falsa, el id de organización, el DNI y la fecha de nacimiento;
   - los rechazos 403, 415, 413, 400 y 503;
