@@ -91,7 +91,7 @@
 
 ## 6. Verificación final
 
-- [ ] 6.1 Hacer la integración completa:
+- [x] 6.1 Hacer la integración completa:
   - `python -m pytest entrega_2 entrega_3 entrega_4`;
   - `python entrega_4/main.py --simulacion` (5/5);
   - `python entrega_4/matriz.py --simulacion` (20/20);
