@@ -138,6 +138,8 @@ def test_la_salida_y_el_registro_no_tienen_dni(tmp_path):
         dni = matriz.dni_del_mensaje(caso["mensaje"])
         if dni:
             assert main.ocultar_dni(texto, dni) == texto, caso["id"]
+    for fecha in ("30/11/1981", "14/05/1983", "02/09/1976"):   # las fechas de nacimiento de los mensajes (D8)
+        assert fecha not in texto
 
 
 def test_la_evidencia_oculta_la_org_y_los_dni():

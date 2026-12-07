@@ -43,7 +43,7 @@
   - los DNI de los mensajes son los del padrón, salvo los casos que prueban un DNI ajeno.
 
   Hacer **tu revisión antes del commit**: lo esperado queda fijado acá.
-- [ ] 2.2 Actualizar `entrega_4/datos/matriz.json` a los 20 casos de design D4: las fechas de nacimiento en M01, M06, M09 y M10, el nuevo esperado de M08 y los casos M15 a M20, con simulaciones coherentes con los documentos y el padrón. Ajustar el test de estructura y hacer **tu revisión antes del commit**. Verificar con `python -m pytest entrega_4` y `python entrega_4/matriz.py --simulacion` (20/20).
+- [x] 2.2 Actualizar `entrega_4/datos/matriz.json` a los 20 casos de design D4: las fechas de nacimiento en M01, M06, M09 y M10, el nuevo esperado de M08 y los casos M15 a M20, con simulaciones coherentes con los documentos y el padrón. Ajustar el test de estructura y hacer **tu revisión antes del commit**. Verificar con `python -m pytest entrega_4` y `python entrega_4/matriz.py --simulacion` (20/20).
 
 ## 3. Corrida y evaluación de la matriz
 
