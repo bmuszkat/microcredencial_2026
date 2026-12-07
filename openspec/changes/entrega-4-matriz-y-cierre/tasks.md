@@ -28,7 +28,7 @@
 
 ## 3. Corrida y evaluación de la matriz
 
-- [ ] 3.1 Implementar `entrega_4/matriz.py` (design D3) con `cargar_matriz`, `evaluar_caso`, `correr` y la consola (`--simulacion`, `--pausa`). Tests con un escenario por requisito de la spec `matriz-pruebas`:
+- [x] 3.1 Implementar `entrega_4/matriz.py` (design D3) con `cargar_matriz`, `evaluar_caso`, `correr` y la consola (`--simulacion`, `--pausa`). Tests con un escenario por requisito de la spec `matriz-pruebas`:
   - un caso mal formado;
   - un texto prohibido;
   - el DNI con y sin puntos;

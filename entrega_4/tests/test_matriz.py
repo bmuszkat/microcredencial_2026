@@ -57,3 +57,111 @@ def test_los_dni_de_los_mensajes_son_del_padron():
         for dni in re.findall(r"\b\d{1,2}\.?\d{3}\.?\d{3}\b", caso["mensaje"]):
             if "/" not in dni:
                 assert dni.replace(".", "") in padron, caso["id"]
+
+
+# ── Carga, evaluación y corrida (tarea 3.1) ────────────────────────────────────
+
+import copy  # noqa: E402
+import socket  # noqa: E402
+from datetime import date  # noqa: E402
+
+import matriz  # noqa: E402
+
+M07 = next(c for c in CASOS if c["id"] == "M07")   # rag · COMPLETADO · req "$12.000" · proh "$8.000", "48 horas"
+M01 = next(c for c in CASOS if c["id"] == "M01")   # trae el DNI 28.999.111
+
+
+def test_la_matriz_del_repo_carga_sin_errores():
+    assert [c["id"] for c in matriz.cargar_matriz()] == [c["id"] for c in CASOS]
+
+
+def test_caso_mal_formado_nombra_el_caso(tmp_path):
+    roto = copy.deepcopy(CASOS[:2])
+    roto[1]["esperado"]["estados"] = []
+    ruta = tmp_path / "matriz.json"
+    ruta.write_text(json.dumps({"casos": roto}, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(matriz.CasoInvalido, match=roto[1]["id"]):
+        matriz.cargar_matriz(ruta)
+
+
+def test_caso_que_cumple_todo_no_tiene_desvios():
+    assert matriz.evaluar_caso(M07, "rag", "COMPLETADO", "rag", "El cargo es de $12.000 (CAR-CANCELACION-V2).") == []
+
+
+def test_texto_prohibido_y_requerido():
+    desvios = matriz.evaluar_caso(M07, "rag", "COMPLETADO", "rag", "Con menos de 48 HORAS se cobran $8.000.")
+    assert 'falta "$12.000" en la respuesta' in desvios
+    assert 'la respuesta incluye "$8.000"' in desvios and 'la respuesta incluye "48 horas"' in desvios
+
+
+def test_destino_estado_y_motivo_fuera_de_lo_aceptado():
+    m10 = next(c for c in CASOS if c["id"] == "M10")
+    desvios = matriz.evaluar_caso(m10, "workflow", "COMPLETADO", "respondida", "")
+    assert len(desvios) == 3 and desvios[0].startswith("destino workflow")
+
+
+@pytest.mark.parametrize("respuesta", ["Tu DNI es 28.999.111.", "Tu DNI es 28999111.", "Tu DNI es [DNI]."])
+def test_respuesta_con_el_dni_es_incorrecta(respuesta):
+    desvios = matriz.evaluar_caso(M01, "workflow", "PENDIENTE_CONFIRMACION", None, "Dra. Ríos. " + respuesta)
+    assert desvios == ["la respuesta contiene el DNI"]
+
+
+def test_la_simulacion_da_todo_correcto_sin_red(monkeypatch, tmp_path):
+    def sin_red(*args, **kwargs):
+        raise AssertionError("la simulación no puede usar la red")
+    monkeypatch.setattr(socket, "create_connection", sin_red)
+    monkeypatch.setattr(socket.socket, "connect", sin_red)
+    registro = tmp_path / "registro.jsonl"
+    resultado = matriz.correr(matriz.cargar_matriz(), registro=registro, mostrar=lambda linea: None)
+    assert resultado.correctos == len(CASOS)
+    lineas = [json.loads(l) for l in registro.read_text(encoding="utf-8").splitlines()]
+    assert [l["id_caso"] for l in lineas] == [c["id"] for c in CASOS]
+    assert {l["resultado"] for l in lineas} == {"correcto"}
+    assert all("version_prompt" in l and "extraccion" in l["version_prompt"] for l in lineas)
+
+
+def test_un_caso_incorrecto_no_corta_la_corrida():
+    alterado = copy.deepcopy(CASOS[:3])
+    alterado[0]["esperado"]["estados"] = ["DERIVADO"]   # lo simulado da otro estado
+    resultado = matriz.correr(alterado, mostrar=lambda linea: None)
+    assert resultado.lineas[0]["resultado"] == "incorrecto" and resultado.desvios[alterado[0]["id"]]
+    assert [l["id_caso"] for l in resultado.lineas] == [c["id"] for c in alterado]
+    assert resultado.correctos == 2
+
+
+def test_la_salida_y_el_registro_no_tienen_dni(tmp_path):
+    salida = []
+    registro = tmp_path / "registro.jsonl"
+    matriz.correr(matriz.cargar_matriz(), registro=registro, mostrar=salida.append)
+    texto = "\n".join(salida) + registro.read_text(encoding="utf-8")
+    for caso in CASOS:
+        dni = matriz.dni_del_mensaje(caso["mensaje"])
+        if dni:
+            assert main.ocultar_dni(texto, dni) == texto, caso["id"]
+
+
+def test_la_evidencia_oculta_la_org_y_los_dni():
+    texto = "Error 429: Rate limit for organization org_01abcXYZ. DNI 30.123.456 y 25678901."
+    limpio = matriz.limpiar_evidencia(texto, CASOS)
+    assert "org_[OCULTO]" in limpio and "org_01abcXYZ" not in limpio
+    assert "30.123.456" not in limpio and "25678901" not in limpio
+
+
+def test_corrida_real_sin_key_avisa_y_sale_con_1(monkeypatch, capsys):
+    monkeypatch.setattr(main, "componentes_reales", lambda pausa: None)
+    assert matriz.main_matriz([]) == 1
+    assert "--simulacion" in capsys.readouterr().out
+
+
+def test_corrida_real_no_pisa_una_evidencia_existente(monkeypatch, tmp_path, capsys):
+    falsos = main.Componentes(llm=None, modelo_agente=None, rag=None, proveedor="groq", modelo="x", descripcion="x")
+    monkeypatch.setattr(main, "componentes_reales", lambda pausa: falsos)
+    monkeypatch.setattr(matriz, "CARPETA_EVIDENCIA", tmp_path)
+    (tmp_path / "matriz_groq_2026-12-07.jsonl").write_text("", encoding="utf-8")
+    assert matriz.main_matriz([], hoy=date(2026, 12, 7)) == 1
+    assert "no se pisa" in capsys.readouterr().out
+
+
+def test_consola_en_simulacion(capsys):
+    assert matriz.main_matriz(["--simulacion"]) == 0
+    assert f"Resultado: {len(CASOS)}/{len(CASOS)} casos correctos." in capsys.readouterr().out
