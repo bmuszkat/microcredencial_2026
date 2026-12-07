@@ -73,7 +73,7 @@
 
 ## 5. Documentación de la entrega
 
-- [ ] 5.1 Escribir en `entrega_4/informe.md` las secciones A.2 y B (design D6):
+- [x] 5.1 Escribir en `entrega_4/informe.md` las secciones A.2 y B (design D6):
   - el resultado de la matriz con el link a la tabla y a la evidencia, y el análisis de cada caso `incorrecto`;
   - los guardrails G1, G2, G3 y G4, cada uno con dónde está implementado y el output real de sus casos, copiado de la evidencia;
   - la tabla de sesgo de G3, con las 4 variantes una al lado de la otra;
