@@ -50,7 +50,7 @@
 
 ## 4. Documentación
 
-- [ ] 4.1 Sumar al `README.md` (fila de la E4, comandos y estructura) y a `entrega_4/informe.md` (el recuadro "Para la defensa") cómo abrir la presentación con doble clic y cómo levantar el modo en vivo. Verificar que los comandos corran como están escritos.
+- [x] 4.1 Sumar al `README.md` (fila de la E4, comandos y estructura) y a `entrega_4/informe.md` (el recuadro "Para la defensa") cómo abrir la presentación con doble clic y cómo levantar el modo en vivo. Verificar que los comandos corran como están escritos.
 
 ## 5. Verificación final
 

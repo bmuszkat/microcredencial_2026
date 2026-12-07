@@ -10,7 +10,7 @@ Microcredencial #2 — Diseño de Aplicaciones Inteligentes (ORT) · Grupo 1 · 
 | **C.1 — Trazabilidad mínima** | ✅ Registro `.jsonl` por interacción, con la versión de cada prompt |
 | **C.2 — Ficha de riesgos** | ✅ [`ficha_riesgos.md`](ficha_riesgos.md): 10 riesgos del dominio con probabilidad, impacto, control y evidencia |
 
-> **Para la defensa (Clase 8):** `python entrega_4/main.py --interactivo` para las consultas en vivo; `python entrega_4/main.py --simulacion` y `python entrega_4/matriz.py --simulacion` como plan B sin API; la [matriz](matriz_pruebas.md) y la [ficha de riesgos](ficha_riesgos.md) para el bloque de robustez.
+> **Para la defensa (Clase 8):** la presentación está en [`presentacion/index.html`](presentacion/index.html): con el repo descargado se abre con doble clic, sin internet, y sigue los cuatro bloques de la defensa con los resultados reales (en GitHub el link muestra el código, no la página). Con `python entrega_4/presentacion/servidor.py` (desde la raíz, con la key en el `.env`) se abre en `http://localhost:8000` y suma la consulta en vivo al recorrido; la key no sale de la compu. Además, `python entrega_4/main.py --interactivo` para las consultas en vivo desde la consola; `python entrega_4/main.py --simulacion` y `python entrega_4/matriz.py --simulacion` como plan B sin API; la [matriz](matriz_pruebas.md) y la [ficha de riesgos](ficha_riesgos.md) para el bloque de robustez.
 
 ---
 

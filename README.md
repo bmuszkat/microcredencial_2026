@@ -22,7 +22,7 @@ el sistema de turnos.
 | [Entrega 1](entrega_1/informe.md) | Diagnóstico, ficha de oportunidad y concepto de solución |
 | [Entrega 2](entrega_2/informe.md) | Primer prototipo operativo: prompt versionado, API real y JSON validado ([resultados del lote](entrega_2/resultados_lote.md) · [evaluación sobre 50 mensajes](entrega_2/evaluacion.md)) |
 | [Entrega 3](entrega_3/informe.md) | Workflow encadenado con puntos de control (Parte A, Hito 1: 9/9 casos contra Groq) y RAG con corpus propio integrado al workflow (Parte B: 12/12 casos contra Groq). Agente con LangGraph que elige herramientas y frena antes de modificar la agenda (Parte C, Hito 2: 6/6 casos contra Groq) · [**▶ Demo visual**](entrega_3/demo/index.html) (con el repo descargado, abrir el archivo con doble clic) |
-| [Entrega 4](entrega_4/informe.md) | Versión candidata: un único punto de entrada (`entrega_4/main.py`) que extrae una vez con el prompt de la E2 y enruta cada consulta al workflow, al RAG, al agente o a la derivación, con un registro `.jsonl` por interacción (A.1 y C.1: recorrido de demostración 5/5 contra Groq). Matriz de pruebas de 20 casos: **19/20 contra Groq** (A.2), los cuatro guardrails con output real (B) y ficha de 10 riesgos (C.2). Identidad con DNI y fecha de nacimiento, y filtro por obra social en el RAG |
+| [Entrega 4](entrega_4/informe.md) | Versión candidata: un único punto de entrada (`entrega_4/main.py`) que extrae una vez con el prompt de la E2 y enruta cada consulta al workflow, al RAG, al agente o a la derivación, con un registro `.jsonl` por interacción (A.1 y C.1: recorrido de demostración 5/5 contra Groq). Matriz de pruebas de 20 casos: **19/20 contra Groq** (A.2), los cuatro guardrails con output real (B) y ficha de 10 riesgos (C.2). Identidad con DNI y fecha de nacimiento, y filtro por obra social en el RAG · [**▶ Presentación de la defensa**](entrega_4/presentacion/index.html) (con el repo descargado, abrir el archivo con doble clic) |
 
 ## Cómo correrlo (Entrega 2)
 
@@ -124,12 +124,16 @@ python entrega_4/main.py --pausa 5           # menos pausa entre llamadas (por d
 python entrega_4/matriz.py --simulacion      # matriz de pruebas: los 20 casos sin API (20/20)
 python entrega_4/matriz.py                   # la corrida real de la matriz (~20 min): deja la evidencia en entrega_4/evidencia/
 python entrega_4/matriz.py --tabla entrega_4/evidencia/matriz_groq_2026-12-07.jsonl   # regenera matriz_pruebas.md
+python entrega_4/presentacion/generar.py       # regenera la presentación de la defensa desde la evidencia
+python entrega_4/presentacion/servidor.py      # la presentación con la consulta en vivo en localhost:8000
 python -m pytest entrega_4                   # pruebas automáticas (no usan la API)
 ```
 
 **Recorrido integrado:** cada consulta se extrae una sola vez con el prompt de la E2 (v4) y una regla en código la manda al workflow (turnos, disponibilidad y resultados), al RAG (preguntas informativas), al agente (preguntas por el cargo de reprogramar o cancelar) o a la derivación (consultas médicas). La salida muestra el destino y la regla que lo eligió, la traza del componente, el estado, la respuesta y los prompts usados. El RAG y el agente necesitan el entorno de la Entrega 3; el agente solo funciona con Groq u OpenAI (con otro proveedor, esa consulta la resuelve el workflow). Antes de operar sobre un turno o un resultado, el código verifica la identidad con el DNI y la fecha de nacimiento del mensaje (por ejemplo, "DNI 30.123.456, nací el 14/05/1983"): si falta la fecha, la pide; si no coincide, deriva a una persona.
 
 **Matriz de pruebas:** `entrega_4/datos/matriz.json` tiene los 20 casos con lo esperado fijado antes de la corrida real. `matriz.py` los corre por el mismo recorrido, evalúa destino, estado, textos requeridos y prohibidos y que no aparezca el DNI, y genera `entrega_4/matriz_pruebas.md` desde la evidencia.
+
+**Presentación:** `entrega_4/presentacion/index.html` se abre con doble clic, sin internet: 11 diapositivas por bloque de la defensa (problema y arquitectura, demo, robustez, límites), con un reloj de 15 minutos y todo leído de la evidencia. La demo reproduce tres casos reales de la matriz como plan B. Con `servidor.py` suma un cuadro para consultar al recorrido real: escucha solo en tu compu, la key se queda en el `.env`, y la respuesta no lleva la key, el DNI ni la fecha de nacimiento.
 
 **Registro:** cada consulta agrega una línea a `entrega_4/registro/interacciones.jsonl` (no se sube al repo; `--registro RUTA` para otro archivo) con la consulta anonimizada (`[DNI]` y `[FECHA_NACIMIENTO]`), la respuesta, la duración, el destino, el estado, la versión de cada prompt usado, el proveedor y el resultado.
 
@@ -194,6 +198,7 @@ python -m pytest entrega_4                   # pruebas automáticas (no usan la 
 │   ├── matriz_pruebas.md     ← la tabla de la A.2, generada desde la evidencia (19/20)
 │   ├── ficha_riesgos.md      ← la ficha de la C.2: 10 riesgos con su control y su evidencia
 │   ├── evidencia/            ← la corrida real de la matriz (.txt y .jsonl, sin DNI ni keys)
+│   ├── presentacion/         ← la presentación de la defensa (index.html), su generador y el servidor de la consulta en vivo
 │   ├── requirements.txt      ← las mismas dependencias de la Entrega 3
 │   ├── datos/                ← recorrido_demo.json (un caso por destino) y matriz.json (los 20 casos de la matriz)
 │   ├── registro/             ← interacciones.jsonl (se genera al correr; no se sube)
