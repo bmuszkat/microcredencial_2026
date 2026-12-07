@@ -54,7 +54,7 @@
 
 ## 5. Verificación final
 
-- [ ] 5.1 Hacer la integración completa:
+- [x] 5.1 Hacer la integración completa:
   - `python -m pytest entrega_2 entrega_3 entrega_4`;
   - `python entrega_4/presentacion/generar.py` no cambia `index.html`;
   - un clon limpio sin `.env` abre la página y el servidor avisa que no hay modo en vivo;
