@@ -141,8 +141,14 @@ def crear_cadena(buscador, modelo):
 
 
 def buscador_de(base, filtro: Optional[dict] = bc.SOLO_VIGENTES, umbral: float = bc.UMBRAL_SIMILITUD):
-    """El paso de recuperación sobre el índice de Chroma, con el filtro híbrido y el umbral calibrado."""
-    return lambda pregunta: bc.buscar(base, pregunta, filtro=filtro, umbral=umbral)
+    """
+    El paso de recuperación sobre el índice de Chroma, con el filtro híbrido y el umbral calibrado. Si la pregunta
+    nombra una obra social, el filtro suma la de esa obra social (E4). Sin filtro (`None`), no se filtra nada.
+    """
+    def buscador(pregunta: str):
+        filtro_de_la_pregunta = bc.filtro_con_obra_social(pregunta, filtro) if filtro is not None else None
+        return bc.buscar(base, pregunta, filtro=filtro_de_la_pregunta, umbral=umbral)
+    return buscador
 
 
 def cadena_sin_grounding(modelo):

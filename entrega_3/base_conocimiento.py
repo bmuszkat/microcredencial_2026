@@ -21,6 +21,8 @@ import hashlib
 import json
 import logging
 import os
+import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -165,6 +167,57 @@ def armar_filtro(filtro: Optional[dict]) -> Optional[dict]:
     if len(filtro) == 1:
         return dict(filtro)
     return {"$and": [{clave: valor} for clave, valor in filtro.items()]}
+
+
+# ── Filtro por la obra social que nombra la pregunta (E4, design D9 de entrega-4-matriz-y-cierre) ──────────
+# La similitud no distingue de qué obra social se habla: "Tengo Medifé" trae la cobertura de PAMI y "Tengo OSDE"
+# también la de Swiss Medical. El metadato `obra_social` sí lo distingue, como `vigente` con la política derogada.
+
+# Valor del metadato `obra_social` → cómo se la nombra (minúsculas y sin tildes)
+OBRAS_SOCIALES_DEL_CORPUS = {
+    "OSDE": [r"osde"],
+    "Swiss Medical": [r"swiss(?: medical)?"],
+    "IOMA": [r"ioma"],
+    "PAMI": [r"pami"],
+    "Galeno": [r"galeno"],
+    "Particular": [r"(?<!en )particular", r"(?:sin|no tengo) (?:obra social|prepaga)"],
+}
+# Otras obras sociales y prepagas conocidas, sin documento en el corpus: si se nombra una, no aplica ninguna cobertura
+OTRAS_OBRAS_SOCIALES = [r"medife", r"omint", r"sancor(?: salud)?", r"accord(?: salud)?", r"osecac", r"medicus",
+                        r"hospital italiano", r"hospital aleman", r"federada", r"avalian", r"prevencion salud",
+                        r"osprera", r"union personal", r"iosfa"]
+
+
+def _sin_tildes(texto: str) -> str:
+    descompuesto = unicodedata.normalize("NFKD", texto)
+    return "".join(c for c in descompuesto if not unicodedata.combining(c)).lower()
+
+
+def _nombra(texto: str, patrones: list[str]) -> bool:
+    return any(re.search(rf"\b{p}\b", texto) for p in patrones)
+
+
+def obras_sociales_nombradas(pregunta: str) -> tuple[list[str], bool]:
+    """(obras sociales del corpus que nombra la pregunta, si nombra alguna que no está en el corpus)."""
+    texto = _sin_tildes(pregunta)
+    del_corpus = [nombre for nombre, patrones in OBRAS_SOCIALES_DEL_CORPUS.items() if _nombra(texto, patrones)]
+    return del_corpus, _nombra(texto, OTRAS_OBRAS_SOCIALES)
+
+
+def filtro_con_obra_social(pregunta: str, filtro: Optional[dict] = SOLO_VIGENTES) -> Optional[dict]:
+    """
+    El filtro de la pregunta: el de vigencia y, si nombra una obra social, solo la cobertura de esa obra social
+    (las demás categorías no cambian). Si nombra solo obras sociales sin documento, ninguna cobertura.
+    """
+    del_corpus, otras = obras_sociales_nombradas(pregunta)
+    if not del_corpus and not otras:
+        return filtro
+    filtro = dict(filtro or {})
+    if del_corpus:
+        filtro["$or"] = [{"categoria": {"$ne": "cobertura"}}, {"obra_social": {"$in": del_corpus}}]
+    else:
+        filtro["categoria"] = {"$ne": "cobertura"}
+    return filtro
 
 
 def buscar(base: Chroma, pregunta: str, k: int = K, filtro: Optional[dict] = SOLO_VIGENTES,

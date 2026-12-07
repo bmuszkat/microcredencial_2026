@@ -15,7 +15,7 @@
   - un test de que "el viernes de mañana" como fecha deseada no cambia.
 
   Verificar con `python -m pytest entrega_3 entrega_4`. En el informe de la E3, anotar en la limitación de la fecha que se resolvió en la E4, con el link.
-- [ ] 1.3 Filtro por obra social en `entrega_3/rag.py` (design D9 y spec `base-conocimiento`). Tests en `entrega_3/tests/`:
+- [x] 1.3 Filtro por obra social en `entrega_3/rag.py` (design D9 y spec `base-conocimiento`). Tests en `entrega_3/tests/`:
   - la detección de obras sociales (con y sin tildes, "Swiss", "particular", Medifé);
   - el filtro que se arma en cada caso;
   - sobre el índice local: los tres escenarios de la spec (OSDE sin Swiss, Medifé sin coberturas, pregunta sin obra social igual que antes);

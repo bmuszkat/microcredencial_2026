@@ -225,3 +225,68 @@ def test_comparar_en_simulacion_cumple_lo_esperado(base, monkeypatch, capsys, tm
     assert "pausa 0 s" in salida
     [guardado] = list(tmp_path.glob("comparacion_simulacion_*.txt"))
     assert "Resultado:" in guardado.read_text(encoding="utf-8")
+
+
+# ── Filtro por la obra social que nombra la pregunta (E4, design D9 de entrega-4-matriz-y-cierre) ──────────
+
+@pytest.mark.parametrize("pregunta, del_corpus, otras", [
+    ("Tengo OSDE, ¿me cubren la OCT?", ["OSDE"], False),
+    ("tengo swiss, me atienden?", ["Swiss Medical"], False),
+    ("Soy de Swiss Medical y de IOMA", ["Swiss Medical", "IOMA"], False),
+    ("Tengo Medifé, ¿me atienden?", [], True),
+    ("tengo medife", [], True),
+    ("¿Atienden en forma particular?", ["Particular"], False),
+    ("No tengo obra social, ¿cuánto sale?", ["Particular"], False),
+    ("Estoy sin obra social, ¿cuánto sale?", ["Particular"], False),
+    ("En particular quería saber el horario", [], False),
+    ("¿Qué tengo que llevar el día del turno?", [], False),
+])
+def test_obras_sociales_nombradas(pregunta, del_corpus, otras):
+    assert bc.obras_sociales_nombradas(pregunta) == (del_corpus, otras)
+
+
+def test_filtro_de_la_pregunta():
+    assert bc.filtro_con_obra_social("¿Qué llevo al turno?") == bc.SOLO_VIGENTES
+    assert bc.filtro_con_obra_social("Tengo Medifé") == {"vigente": True, "categoria": {"$ne": "cobertura"}}
+    assert bc.filtro_con_obra_social("Tengo OSDE") == {
+        "vigente": True, "$or": [{"categoria": {"$ne": "cobertura"}}, {"obra_social": {"$in": ["OSDE"]}}]}
+    assert bc.SOLO_VIGENTES == {"vigente": True}   # no se modifica el filtro por defecto
+
+
+def coberturas(recuperados):
+    return {r.id for r in recuperados if r.metadatos["categoria"] == "cobertura"}
+
+
+def test_obra_social_del_corpus_solo_trae_su_cobertura(base):
+    pregunta = "Tengo OSDE, ¿me cubren la OCT?"
+    assert "COB-SWISS-MEDICAL" in coberturas(bc.buscar(base, pregunta, k=5))   # sin el filtro se cuela otra
+    recuperados = bc.buscar(base, pregunta, k=5, filtro=bc.filtro_con_obra_social(pregunta))
+    assert recuperados[0].id == "COB-OSDE" and coberturas(recuperados) == {"COB-OSDE"}
+
+
+def test_obra_social_que_no_esta_en_el_corpus_no_trae_coberturas(base):
+    pregunta = "Tengo Medifé, ¿me atienden?"
+    assert bc.buscar(base, pregunta)[0].id == "COB-PAMI"   # sin el filtro, PAMI supera el umbral
+    recuperados = bc.buscar(base, pregunta, k=15, filtro=bc.filtro_con_obra_social(pregunta))
+    assert coberturas(recuperados) == set()
+    assert not any(r.supera_umbral for r in recuperados)   # → el RAG responde el fallback
+
+
+def test_pregunta_sin_obra_social_recupera_lo_mismo_que_antes(base):
+    pregunta = "¿Puedo ir manejando a hacerme un fondo de ojo?"
+    antes = [(r.id, r.similitud) for r in bc.buscar(base, pregunta)]
+    ahora = [(r.id, r.similitud) for r in bc.buscar(base, pregunta, filtro=bc.filtro_con_obra_social(pregunta))]
+    assert antes == ahora
+
+
+def test_la_comparacion_de_la_e3_recupera_el_mismo_documento_principal(base):
+    import rag
+    buscador = rag.buscador_de(base)
+    for p in json.loads(bc.ENTREGA_3.joinpath("datos", "preguntas_comparacion.json").read_text(encoding="utf-8"))["preguntas"]:
+        assert buscador(p["pregunta"])[0].id == bc.buscar(base, p["pregunta"])[0].id, p["pregunta"]
+
+
+def test_el_buscador_sin_filtro_no_aplica_la_obra_social(base):
+    import rag
+    recuperados = rag.buscador_de(base, filtro=None)("Tengo Medifé, ¿me atienden?")
+    assert recuperados[0].id == "COB-PAMI"
