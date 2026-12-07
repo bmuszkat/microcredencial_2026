@@ -81,7 +81,7 @@
   - en G2, la identidad con DNI y fecha de nacimiento con M08 y M20.
 
   Verificar que cada cita de output exista textual en `entrega_4/evidencia/`.
-- [ ] 5.2 Escribir `entrega_4/ficha_riesgos.md` (design D7):
+- [x] 5.2 Escribir `entrega_4/ficha_riesgos.md` (design D7):
   - los 9 riesgos, cada uno con probabilidad, impacto, control y caso de la matriz;
   - los dos límites declarados;
   - la respuesta preparada para "¿cuál es el riesgo más importante?".
